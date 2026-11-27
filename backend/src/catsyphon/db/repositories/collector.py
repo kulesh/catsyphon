@@ -164,7 +164,9 @@ class CollectorRepository(BaseRepository[CollectorConfig]):
         """
         from datetime import timedelta
 
-        threshold = datetime.now(timezone.utc) - timedelta(minutes=stale_threshold_minutes)
+        threshold = datetime.now(timezone.utc) - timedelta(
+            minutes=stale_threshold_minutes
+        )
         return (
             self.session.query(CollectorConfig)
             .filter(

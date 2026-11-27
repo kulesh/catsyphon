@@ -344,9 +344,13 @@ async def get_workspace_costs(
 
         # Use dailyActivity for daily trend (messages as cost proxy since
         # dailyModelTokens only has total counts without input/output split)
-        cutoff_date = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
+        cutoff_date = (datetime.now(timezone.utc) - timedelta(days=days)).strftime(
+            "%Y-%m-%d"
+        )
         total_cost = sum(cost_by_model.values())
-        total_msgs = sum(d.get("messageCount", 0) for d in body.get("dailyActivity", []))
+        total_msgs = sum(
+            d.get("messageCount", 0) for d in body.get("dailyActivity", [])
+        )
 
         for day_entry in body.get("dailyActivity", []):
             date_str = day_entry.get("date", "")
@@ -358,7 +362,9 @@ async def get_workspace_costs(
             daily_costs.append({"date": date_str, "cost": round(day_cost, 4)})
 
     total_cost = round(sum(cost_by_model.values()), 4)
-    cost_by_model = {k: round(v, 4) for k, v in sorted(cost_by_model.items(), key=lambda x: -x[1])}
+    cost_by_model = {
+        k: round(v, 4) for k, v in sorted(cost_by_model.items(), key=lambda x: -x[1])
+    }
     top_model = next(iter(cost_by_model), None)
     total_reads = total_input + total_cache_read
     cache_ratio = round(total_cache_read / total_reads, 4) if total_reads > 0 else 0.0
@@ -397,7 +403,9 @@ async def get_activity_timeline(
 ) -> dict[str, Any]:
     """Cross-project activity timeline from global history + heatmap data."""
     workspace_id = auth.workspace_id
-    cutoff_ms = int((datetime.now(timezone.utc) - timedelta(days=days)).timestamp() * 1000)
+    cutoff_ms = int(
+        (datetime.now(timezone.utc) - timedelta(days=days)).timestamp() * 1000
+    )
 
     # Get global_history artifact snapshots
     history_snapshots = (
@@ -428,7 +436,11 @@ async def get_activity_timeline(
     conv_map: dict[str, dict] = {}
     if session_ids:
         convs = (
-            session.query(Conversation.collector_session_id, Conversation.id, Conversation.conversation_type)
+            session.query(
+                Conversation.collector_session_id,
+                Conversation.id,
+                Conversation.conversation_type,
+            )
             .filter(
                 Conversation.workspace_id == workspace_id,
                 Conversation.collector_session_id.in_(session_ids),
@@ -445,16 +457,18 @@ async def get_activity_timeline(
         sid = entry.get("sessionId")
         linked = conv_map.get(sid, {})
         is_switch = prev_project is not None and project != prev_project
-        entries.append({
-            "display": entry.get("display", ""),
-            "timestamp": entry.get("timestamp"),
-            "project": project,
-            "session_id": sid,
-            "conversation_id": linked.get("id"),
-            "conversation_type": linked.get("type"),
-            "source": entry.get("_source"),
-            "project_switch": is_switch,
-        })
+        entries.append(
+            {
+                "display": entry.get("display", ""),
+                "timestamp": entry.get("timestamp"),
+                "project": project,
+                "session_id": sid,
+                "conversation_id": linked.get("id"),
+                "conversation_type": linked.get("type"),
+                "source": entry.get("_source"),
+                "project_switch": is_switch,
+            }
+        )
         prev_project = project
 
     # Heatmap from token_analytics hourCounts

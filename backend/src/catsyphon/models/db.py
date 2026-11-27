@@ -167,9 +167,7 @@ class Workspace(Base):
     watch_configurations: Mapped[list["WatchConfiguration"]] = relationship(
         back_populates="workspace"
     )
-    otel_events: Mapped[list["OtelEvent"]] = relationship(
-        back_populates="workspace"
-    )
+    otel_events: Mapped[list["OtelEvent"]] = relationship(back_populates="workspace")
 
     def __repr__(self) -> str:
         return f"<Workspace(id={self.id}, name={self.name!r}, slug={self.slug!r})>"
@@ -1739,7 +1737,9 @@ class ArtifactSnapshot(Base):
 
     __table_args__ = (
         UniqueConstraint(
-            "workspace_id", "source_type", "source_path",
+            "workspace_id",
+            "source_type",
+            "source_path",
             name="uq_artifact_snapshot_ws_type_path",
         ),
     )
@@ -1778,7 +1778,9 @@ class ArtifactHistory(Base):
     )
     source_type: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
     change_type: Mapped[str] = mapped_column(String(20), nullable=False)
-    diff_summary: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default="{}")
+    diff_summary: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, server_default="{}"
+    )
     prev_content_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     new_content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     detected_at: Mapped[datetime] = mapped_column(
@@ -1788,7 +1790,9 @@ class ArtifactHistory(Base):
     __table_args__ = (
         Index(
             "ix_artifact_history_ws_type_detected",
-            "workspace_id", "source_type", "detected_at",
+            "workspace_id",
+            "source_type",
+            "detected_at",
         ),
     )
 

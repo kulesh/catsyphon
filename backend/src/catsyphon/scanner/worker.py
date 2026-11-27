@@ -19,7 +19,9 @@ class ArtifactScanner:
     Follows the same lifecycle pattern as ``TaggingWorker``.
     """
 
-    def __init__(self, scan_interval: float = 300.0, data_dirs: Optional[list[str]] = None):
+    def __init__(
+        self, scan_interval: float = 300.0, data_dirs: Optional[list[str]] = None
+    ):
         self.scan_interval = scan_interval
         self.data_dirs = data_dirs or ["/data/claude", "/data/codex"]
         self._stop_event = threading.Event()
@@ -65,9 +67,7 @@ class ArtifactScanner:
         try:
             with db_session() as session:
                 workspaces = (
-                    session.query(Workspace)
-                    .filter(Workspace.is_active.is_(True))
-                    .all()
+                    session.query(Workspace).filter(Workspace.is_active.is_(True)).all()
                 )
 
                 for ws in workspaces:
@@ -119,10 +119,14 @@ def start_scanner(
     from catsyphon.config import settings
 
     interval = scan_interval or getattr(settings, "scanner_interval_seconds", 300)
-    dirs = data_dirs or getattr(settings, "scanner_data_dirs", "/data/claude,/data/codex").split(",")
+    dirs = data_dirs or getattr(
+        settings, "scanner_data_dirs", "/data/claude,/data/codex"
+    ).split(",")
 
     _scanner = ArtifactScanner(scan_interval=float(interval), data_dirs=dirs)
-    _thread = threading.Thread(target=_scanner.run, name="artifact-scanner", daemon=True)
+    _thread = threading.Thread(
+        target=_scanner.run, name="artifact-scanner", daemon=True
+    )
     _thread.start()
 
 

@@ -130,9 +130,7 @@ class TestHandleFileRename:
 
         with patch("catsyphon.watch.db_session") as mock_db_session:
             # Simulate database error
-            mock_db_session.side_effect = Exception(
-                "Database connection failed"
-            )
+            mock_db_session.side_effect = Exception("Database connection failed")
 
             with patch.object(file_watcher, "_handle_file_event") as mock_process:
                 # Should not raise exception

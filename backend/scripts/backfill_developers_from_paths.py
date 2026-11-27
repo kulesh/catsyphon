@@ -30,9 +30,7 @@ def main():
 
         # Get all conversations without developer_id
         conversations = (
-            db.execute(
-                select(Conversation).where(Conversation.developer_id.is_(None))
-            )
+            db.execute(select(Conversation).where(Conversation.developer_id.is_(None)))
             .scalars()
             .all()
         )

@@ -55,9 +55,7 @@ def auto_bootstrap() -> None:
         # ── Workspace ────────────────────────────────────────────────
         ws_repo = WorkspaceRepository(session)
         ws_slug = _slugify(workspace_name)
-        workspace = ws_repo.get_or_create_by_slug(
-            ws_slug, workspace_name, org.id
-        )
+        workspace = ws_repo.get_or_create_by_slug(ws_slug, workspace_name, org.id)
         session.flush()
         logger.info(
             "Auto-bootstrap: workspace '%s' (id=%s)", workspace.name, workspace.id
@@ -76,9 +74,7 @@ def auto_bootstrap() -> None:
 
         for directory in dirs:
             if not os.path.isdir(directory):
-                logger.info(
-                    "Auto-bootstrap: skipping %s (not mounted)", directory
-                )
+                logger.info("Auto-bootstrap: skipping %s (not mounted)", directory)
                 continue
 
             existing = watch_repo.get_by_directory(directory, workspace.id)
@@ -86,9 +82,7 @@ def auto_bootstrap() -> None:
                 if not existing.is_active:
                     watch_repo.activate(existing.id)
                     reactivated += 1
-                    logger.info(
-                        "Auto-bootstrap: reactivated watch for %s", directory
-                    )
+                    logger.info("Auto-bootstrap: reactivated watch for %s", directory)
                 else:
                     logger.info(
                         "Auto-bootstrap: watch already active for %s", directory
@@ -100,9 +94,7 @@ def auto_bootstrap() -> None:
                     is_active=True,
                 )
                 created += 1
-                logger.info(
-                    "Auto-bootstrap: created watch for %s", directory
-                )
+                logger.info("Auto-bootstrap: created watch for %s", directory)
 
     logger.info(
         "Auto-bootstrap complete: %d created, %d reactivated",

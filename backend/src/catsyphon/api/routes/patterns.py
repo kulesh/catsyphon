@@ -168,12 +168,14 @@ def get_agent_patterns(
         total = conv_data["total"]
         success_count = conv_data["success"]
         rate = round(success_count / total * 100, 1) if total > 0 else None
-        agent_types.append({
-            "type": t,
-            "metadata_count": snap_count,
-            "conversation_count": total,
-            "success_rate": rate,
-        })
+        agent_types.append(
+            {
+                "type": t,
+                "metadata_count": snap_count,
+                "conversation_count": total,
+                "success_rate": rate,
+            }
+        )
 
     # Sort by conversation_count descending
     agent_types.sort(key=lambda x: x["conversation_count"], reverse=True)

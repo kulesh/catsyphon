@@ -89,7 +89,9 @@ class WatchConfigurationRepository(BaseRepository[WatchConfiguration]):
             Updated configuration or None
         """
 
-        return self.update(id, is_active=True, last_started_at=datetime.now(timezone.utc))
+        return self.update(
+            id, is_active=True, last_started_at=datetime.now(timezone.utc)
+        )
 
     def deactivate(self, id: uuid.UUID) -> Optional[WatchConfiguration]:
         """
@@ -102,7 +104,9 @@ class WatchConfigurationRepository(BaseRepository[WatchConfiguration]):
             Updated configuration or None
         """
 
-        return self.update(id, is_active=False, last_stopped_at=datetime.now(timezone.utc))
+        return self.update(
+            id, is_active=False, last_stopped_at=datetime.now(timezone.utc)
+        )
 
     def update_stats(
         self, id: uuid.UUID, stats: dict[str, int]

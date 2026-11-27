@@ -204,9 +204,7 @@ def check_required_environment() -> None:
 def check_openai_configuration() -> None:
     """Validate configured analytics LLM provider and model availability."""
     if not settings.llm_configured:
-        print(
-            "  ⚠️  SKIP (LLM provider not configured - analytics features disabled)"
-        )
+        print("  ⚠️  SKIP (LLM provider not configured - analytics features disabled)")
         return
 
     try:
@@ -229,10 +227,7 @@ def check_openai_configuration() -> None:
                 "LLM provider validation failed "
                 f"({settings.active_llm_provider}/{settings.active_llm_model}): {e}"
             ),
-            (
-                f"Verify {settings.required_llm_api_key_env()} and LLM_MODEL "
-                "settings"
-            ),
+            (f"Verify {settings.required_llm_api_key_env()} and LLM_MODEL " "settings"),
         ) from e
 
 

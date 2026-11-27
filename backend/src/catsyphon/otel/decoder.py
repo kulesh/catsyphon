@@ -23,15 +23,7 @@ from opentelemetry.proto.resource.v1.resource_pb2 import Resource
 
 logger = logging.getLogger(__name__)
 
-OtelValue = (
-    str
-    | int
-    | float
-    | bool
-    | None
-    | list["OtelValue"]
-    | dict[str, "OtelValue"]
-)
+OtelValue = str | int | float | bool | None | list["OtelValue"] | dict[str, "OtelValue"]
 
 
 @dataclass(frozen=True)

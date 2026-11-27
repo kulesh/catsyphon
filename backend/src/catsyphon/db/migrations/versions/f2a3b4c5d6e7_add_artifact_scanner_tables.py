@@ -31,14 +31,10 @@ def upgrade() -> None:
         sa.Column("source_type", sa.String(30), nullable=False),
         sa.Column("source_path", sa.Text(), nullable=False),
         sa.Column("content_hash", sa.String(64), nullable=False),
-        sa.Column(
-            "file_size_bytes", sa.Integer(), nullable=False, server_default="0"
-        ),
+        sa.Column("file_size_bytes", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("file_mtime", sa.DateTime(timezone=True), nullable=True),
         sa.Column("body", JSONB, nullable=False, server_default="{}"),
-        sa.Column(
-            "scan_status", sa.String(20), nullable=False, server_default="ok"
-        ),
+        sa.Column("scan_status", sa.String(20), nullable=False, server_default="ok"),
         sa.Column("error_message", sa.Text(), nullable=True),
         sa.Column(
             "scanned_at",

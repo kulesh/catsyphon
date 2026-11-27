@@ -110,4 +110,3 @@ class GoogleAnalyticsClient:
             ),
             raw_response=response,
         )
-

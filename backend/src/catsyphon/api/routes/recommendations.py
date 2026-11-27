@@ -89,11 +89,7 @@ def _cached_detection_metadata(
     if not run_ids:
         return "unknown", "unknown", None
 
-    runs = (
-        session.query(AnalysisRun)
-        .filter(AnalysisRun.id.in_(run_ids))
-        .all()
-    )
+    runs = session.query(AnalysisRun).filter(AnalysisRun.id.in_(run_ids)).all()
     run_by_id = {run.id: run for run in runs}
 
     providers: set[str] = set()

@@ -99,9 +99,8 @@ def generate_conversation_recap(
                 run_to_provenance_dict(run)
                 if (
                     cached.latest_run_id
-                    and (
-                        run := session.get(AnalysisRun, cached.latest_run_id)
-                    ) is not None
+                    and (run := session.get(AnalysisRun, cached.latest_run_id))
+                    is not None
                 )
                 else {}
             ),

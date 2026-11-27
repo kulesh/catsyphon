@@ -767,9 +767,8 @@ class DaemonManager:
                 # Record each dead PID once, then wait for backoff before retrying.
                 entry.restart_policy.record_crash(entry.pid)
 
-                if (
-                    entry.restart_policy.restart_attempts
-                    > len(entry.restart_policy.backoff_intervals)
+                if entry.restart_policy.restart_attempts > len(
+                    entry.restart_policy.backoff_intervals
                 ):
                     logger.error(
                         f"Exceeded restart attempts for config {config_id}, "

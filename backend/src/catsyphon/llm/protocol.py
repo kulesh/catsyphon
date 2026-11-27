@@ -36,4 +36,3 @@ class LLMClient(Protocol):
 
     def health_check(self, *, model: str) -> None:
         """Validate API key and model accessibility."""
-

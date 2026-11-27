@@ -72,7 +72,9 @@ class OpenAIAnalyticsClient:
         usage = response.usage
         prompt_tokens = usage.prompt_tokens if usage else 0
         completion_tokens = usage.completion_tokens if usage else 0
-        total_tokens = usage.total_tokens if usage else prompt_tokens + completion_tokens
+        total_tokens = (
+            usage.total_tokens if usage else prompt_tokens + completion_tokens
+        )
         finish_reason = response.choices[0].finish_reason if response.choices else ""
         content = response.choices[0].message.content if response.choices else ""
         resolved_model = response.model or model
@@ -95,4 +97,3 @@ class OpenAIAnalyticsClient:
             ),
             raw_response=response,
         )
-

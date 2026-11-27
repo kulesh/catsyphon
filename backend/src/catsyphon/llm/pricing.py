@@ -77,4 +77,3 @@ def estimate_cost_usd(
     return (prompt_tokens / 1_000_000 * input_per_million) + (
         completion_tokens / 1_000_000 * output_per_million
     )
-

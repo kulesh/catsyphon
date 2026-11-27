@@ -126,9 +126,7 @@ class TestConversationListOrdering:
         else:
             pytest.fail("Conversation not found in results")
 
-    def test_null_end_time_falls_back_to_start_time(
-        self, db_session, sample_workspace
-    ):
+    def test_null_end_time_falls_back_to_start_time(self, db_session, sample_workspace):
         """Conversations with null end_time should sort by start_time."""
         repo = ConversationRepository(db_session)
         now = datetime.now(UTC)
@@ -262,9 +260,7 @@ class TestCountByFiltersExcludesChildren:
 class TestOrphanLinkingMaxAttempts:
     """Verify link_orphaned_agents tracks attempts and marks permanent orphans."""
 
-    def test_increments_linking_attempts_on_failure(
-        self, db_session, sample_workspace
-    ):
+    def test_increments_linking_attempts_on_failure(self, db_session, sample_workspace):
         """Failed linking should increment _linking_attempts and set _first_orphaned_at."""
         now = datetime.now(UTC)
 
@@ -413,9 +409,7 @@ class TestOrphanLinkingMaxAttempts:
         # Now at max AND old enough → should be marked permanent
         assert agent.permanently_orphaned is True
 
-    def test_successful_link_does_not_increment(
-        self, db_session, sample_workspace
-    ):
+    def test_successful_link_does_not_increment(self, db_session, sample_workspace):
         """Successfully linked agents should not have their counter incremented."""
         now = datetime.now(UTC)
         parent_session_id = str(uuid.uuid4())

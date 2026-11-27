@@ -420,9 +420,7 @@ class TestDaemonManager:
         assert manager._shutdown_event.is_set()
 
     @patch("catsyphon.daemon_manager.db_session")
-    def test_load_active_configs(
-        self, mock_db_session, watch_config, sample_workspace
-    ):
+    def test_load_active_configs(self, mock_db_session, watch_config, sample_workspace):
         """Test loading active configs on startup."""
         # Mark config as active
         watch_config.is_active = True
@@ -564,9 +562,7 @@ class TestDaemonManager:
 
     @patch("catsyphon.daemon_manager.fetch_builtin_credentials")
     @patch("catsyphon.daemon_manager.db_session")
-    def test_stats_sync_loop(
-        self, mock_db_session, mock_fetch_creds, watch_config
-    ):
+    def test_stats_sync_loop(self, mock_db_session, mock_fetch_creds, watch_config):
         """Test stats sync background thread with Queue-based IPC."""
         mock_fetch_creds.return_value = ("test-collector-id", "test-api-key")
 
@@ -810,9 +806,7 @@ class TestDaemonManager:
 
         manager._check_daemon_health(config_id)
 
-        mock_start_daemon.assert_called_once_with(
-            mock_config, restart_policy=policy
-        )
+        mock_start_daemon.assert_called_once_with(mock_config, restart_policy=policy)
 
 
 @pytest.mark.slow

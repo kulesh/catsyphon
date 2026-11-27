@@ -60,9 +60,7 @@ def scan_codex_sqlite(
         cur = conn.cursor()
 
         # Get table names and row counts
-        cur.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
-        )
+        cur.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
         table_names = [row["name"] for row in cur.fetchall()]
         for tbl in table_names:
             cur.execute(f'SELECT COUNT(*) AS cnt FROM "{tbl}"')  # noqa: S608

@@ -43,12 +43,14 @@ def list_sources(
     result = []
     for source_type, description in SOURCE_DESCRIPTIONS.items():
         s = stats.get(source_type, {})
-        result.append({
-            "source_type": source_type,
-            "description": description,
-            "snapshot_count": s.get("snapshot_count", 0),
-            "last_scanned_at": s.get("last_scanned_at"),
-        })
+        result.append(
+            {
+                "source_type": source_type,
+                "description": description,
+                "snapshot_count": s.get("snapshot_count", 0),
+                "last_scanned_at": s.get("last_scanned_at"),
+            }
+        )
     return result
 
 
@@ -89,6 +91,7 @@ def get_settings_impact(
 
         def _window_metrics(start, end):
             from sqlalchemy import func as sqla_func
+
             q = session.query(
                 sqla_func.count(Conversation.id).label("session_count"),
                 sqla_func.avg(Conversation.message_count).label("avg_messages"),
@@ -99,29 +102,44 @@ def get_settings_impact(
             )
             row = q.first()
             count = row.session_count if row else 0
-            avg_msg = round(float(row.avg_messages or 0), 1) if row and row.avg_messages else 0
+            avg_msg = (
+                round(float(row.avg_messages or 0), 1)
+                if row and row.avg_messages
+                else 0
+            )
 
             # Success rate
-            success_q = session.query(sqla_func.count(Conversation.id)).filter(
-                Conversation.workspace_id == workspace_id,
-                Conversation.start_time >= start,
-                Conversation.start_time < end,
-                Conversation.success.is_(True),
-            ).scalar() or 0
+            success_q = (
+                session.query(sqla_func.count(Conversation.id))
+                .filter(
+                    Conversation.workspace_id == workspace_id,
+                    Conversation.start_time >= start,
+                    Conversation.start_time < end,
+                    Conversation.success.is_(True),
+                )
+                .scalar()
+                or 0
+            )
             rate = round(success_q / count * 100, 1) if count > 0 else None
 
-            return {"session_count": count, "avg_messages": avg_msg, "success_rate": rate}
+            return {
+                "session_count": count,
+                "avg_messages": avg_msg,
+                "success_rate": rate,
+            }
 
         before_metrics = _window_metrics(before_start, detected_at)
         after_metrics = _window_metrics(detected_at, after_end)
 
-        result.append({
-            "detected_at": detected_at.isoformat() if detected_at else None,
-            "change_type": change.change_type,
-            "diff_summary": change.diff_summary,
-            "before": before_metrics,
-            "after": after_metrics,
-        })
+        result.append(
+            {
+                "detected_at": detected_at.isoformat() if detected_at else None,
+                "change_type": change.change_type,
+                "diff_summary": change.diff_summary,
+                "before": before_metrics,
+                "after": after_metrics,
+            }
+        )
 
     return {"changes": result}
 
@@ -134,7 +152,9 @@ def get_source_snapshots(
 ) -> dict[str, Any]:
     """Get current snapshot(s) for a data source."""
     if source_type not in SOURCE_DESCRIPTIONS:
-        raise HTTPException(status_code=404, detail=f"Unknown source type: {source_type}")
+        raise HTTPException(
+            status_code=404, detail=f"Unknown source type: {source_type}"
+        )
 
     repo = ArtifactRepository(session)
     snapshots = repo.get_snapshots_by_source(auth.workspace_id, source_type)
@@ -167,10 +187,14 @@ def get_source_history(
 ) -> dict[str, Any]:
     """Get change history for a data source (paginated)."""
     if source_type not in SOURCE_DESCRIPTIONS:
-        raise HTTPException(status_code=404, detail=f"Unknown source type: {source_type}")
+        raise HTTPException(
+            status_code=404, detail=f"Unknown source type: {source_type}"
+        )
 
     repo = ArtifactRepository(session)
-    items, total = repo.get_history(auth.workspace_id, source_type, limit=limit, offset=offset)
+    items, total = repo.get_history(
+        auth.workspace_id, source_type, limit=limit, offset=offset
+    )
 
     return {
         "source_type": source_type,

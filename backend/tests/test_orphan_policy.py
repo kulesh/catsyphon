@@ -21,7 +21,10 @@ class TestRecordFailedAttempt:
         assert KEY_FIRST_ORPHANED_AT in result
 
     def test_increments_counter(self):
-        meta = {KEY_LINKING_ATTEMPTS: 5, KEY_FIRST_ORPHANED_AT: "2026-01-01T00:00:00+00:00"}
+        meta = {
+            KEY_LINKING_ATTEMPTS: 5,
+            KEY_FIRST_ORPHANED_AT: "2026-01-01T00:00:00+00:00",
+        }
         result = record_failed_attempt(meta)
         assert result[KEY_LINKING_ATTEMPTS] == 6
 

@@ -92,7 +92,9 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index(op.f("ix_otel_events_workspace_id"), table_name="otel_events")
-    op.drop_index(op.f("ix_otel_events_source_conversation_id"), table_name="otel_events")
+    op.drop_index(
+        op.f("ix_otel_events_source_conversation_id"), table_name="otel_events"
+    )
     op.drop_index(op.f("ix_otel_events_event_timestamp"), table_name="otel_events")
     op.drop_index(op.f("ix_otel_events_event_name"), table_name="otel_events")
     op.drop_table("otel_events")

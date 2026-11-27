@@ -45,14 +45,16 @@ def upgrade() -> None:
     # 3. Backfill: mark existing maxed-out orphans as permanently orphaned.
     #    These have been retried 10+ times over weeks — parents will never appear.
     op.execute(
-        sa.text("""
+        sa.text(
+            """
             UPDATE conversations
             SET permanently_orphaned = true
             WHERE parent_conversation_id IS NULL
               AND conversation_type = 'agent'
               AND agent_metadata ? '_linking_attempts'
               AND (agent_metadata->>'_linking_attempts')::int >= 10
-        """)
+        """
+        )
     )
 
 

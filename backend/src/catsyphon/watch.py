@@ -1381,9 +1381,7 @@ class WatcherDaemon:
                     try:
                         self.event_handler._process_file(fp)
                     except Exception as e:
-                        logger.error(
-                            f"Startup scan failed for {fp.name}: {e}"
-                        )
+                        logger.error(f"Startup scan failed for {fp.name}: {e}")
                     gc.collect()
 
                 logger.info(

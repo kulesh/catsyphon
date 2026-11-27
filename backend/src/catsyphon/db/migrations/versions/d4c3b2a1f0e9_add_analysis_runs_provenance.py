@@ -168,7 +168,9 @@ def _backfill_recaps(connection: sa.Connection) -> None:
 
     for row in rows:
         metadata = row["metadata"] or {}
-        llm_metrics: dict[str, Any] = metadata.get("llm_metrics", {}) if metadata else {}
+        llm_metrics: dict[str, Any] = (
+            metadata.get("llm_metrics", {}) if metadata else {}
+        )
         model_id = llm_metrics.get("llm_model", "unknown") or "unknown"
         run_id = _insert_run(
             connection,
@@ -240,9 +242,10 @@ def _backfill_tagging(connection: sa.Connection) -> None:
     ).mappings()
 
     for row in rows:
-        metrics_row = connection.execute(
-            sa.text(
-                """
+        metrics_row = (
+            connection.execute(
+                sa.text(
+                    """
                 SELECT metrics
                 FROM ingestion_jobs
                 WHERE conversation_id = :conversation_id
@@ -250,9 +253,12 @@ def _backfill_tagging(connection: sa.Connection) -> None:
                 ORDER BY completed_at DESC NULLS LAST, created_at DESC
                 LIMIT 1
                 """
-            ),
-            {"conversation_id": row["id"]},
-        ).mappings().first()
+                ),
+                {"conversation_id": row["id"]},
+            )
+            .mappings()
+            .first()
+        )
 
         model_id = "unknown"
         if metrics_row:
@@ -332,18 +338,24 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index(op.f("ix_analysis_runs_artifact_id"), "analysis_runs", ["artifact_id"])
+    op.create_index(
+        op.f("ix_analysis_runs_artifact_id"), "analysis_runs", ["artifact_id"]
+    )
     op.create_index(
         op.f("ix_analysis_runs_artifact_type"), "analysis_runs", ["artifact_type"]
     )
-    op.create_index(op.f("ix_analysis_runs_capability"), "analysis_runs", ["capability"])
+    op.create_index(
+        op.f("ix_analysis_runs_capability"), "analysis_runs", ["capability"]
+    )
     op.create_index(
         op.f("ix_analysis_runs_conversation_id"), "analysis_runs", ["conversation_id"]
     )
     op.create_index(op.f("ix_analysis_runs_model_id"), "analysis_runs", ["model_id"])
     op.create_index(op.f("ix_analysis_runs_provider"), "analysis_runs", ["provider"])
     op.create_index(op.f("ix_analysis_runs_source"), "analysis_runs", ["source"])
-    op.create_index(op.f("ix_analysis_runs_started_at"), "analysis_runs", ["started_at"])
+    op.create_index(
+        op.f("ix_analysis_runs_started_at"), "analysis_runs", ["started_at"]
+    )
     op.create_index(op.f("ix_analysis_runs_status"), "analysis_runs", ["status"])
     op.create_index(
         op.f("ix_analysis_runs_backing_model_id"), "analysis_runs", ["backing_model_id"]

@@ -110,12 +110,8 @@ def scan_global_history(
 
     claude_dir = _find_dir(data_dirs, "claude")
     if claude_dir:
-        _scan_history_file(
-            repo, workspace_id, claude_dir / "history.jsonl", "claude"
-        )
+        _scan_history_file(repo, workspace_id, claude_dir / "history.jsonl", "claude")
 
     codex_dir = _find_dir(data_dirs, "codex")
     if codex_dir:
-        _scan_history_file(
-            repo, workspace_id, codex_dir / "history.jsonl", "codex"
-        )
+        _scan_history_file(repo, workspace_id, codex_dir / "history.jsonl", "codex")

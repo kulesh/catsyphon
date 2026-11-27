@@ -65,9 +65,7 @@ class TaggingWorker:
         """Get or create the tagging pipeline (lazy initialization)."""
         if self._pipeline is None:
             if not settings.llm_configured:
-                logger.warning(
-                    "LLM provider not configured - tagging worker disabled"
-                )
+                logger.warning("LLM provider not configured - tagging worker disabled")
                 return None
 
             self._pipeline = TaggingPipeline(
@@ -161,9 +159,7 @@ class TaggingWorker:
                 conv_repo = ConversationRepository(session)
                 # Use workspace_id from conversation's workspace
                 conversation = (
-                    session.query(conv_repo.model)
-                    .filter_by(id=conversation_id)
-                    .first()
+                    session.query(conv_repo.model).filter_by(id=conversation_id).first()
                 )
 
                 if not conversation:
@@ -184,7 +180,9 @@ class TaggingWorker:
                     artifact_type="conversation_tagging",
                     artifact_id=conversation.id,
                     conversation_id=conversation.id,
-                    provider=str(metrics.get("llm_provider", settings.active_llm_provider)),
+                    provider=str(
+                        metrics.get("llm_provider", settings.active_llm_provider)
+                    ),
                     model_id=str(metrics.get("llm_model", settings.active_llm_model)),
                     prompt_version="tagging-v1",
                     temperature=settings.llm_temperature,
@@ -195,11 +193,11 @@ class TaggingWorker:
                     cost_usd=float(metrics.get("llm_cost_usd", 0.0) or 0.0),
                     latency_ms=float(metrics.get("llm_tagging_ms", 0.0) or 0.0),
                     finish_reason=str(metrics.get("llm_finish_reason", "unknown")),
-                    status=(
-                        "failed" if metrics.get("llm_error") else "succeeded"
-                    ),
+                    status=("failed" if metrics.get("llm_error") else "succeeded"),
                     error_message=(
-                        str(metrics.get("llm_error")) if metrics.get("llm_error") else None
+                        str(metrics.get("llm_error"))
+                        if metrics.get("llm_error")
+                        else None
                     ),
                     started_at=datetime.fromtimestamp(tag_started_at, tz=timezone.utc),
                     completed_at=datetime.fromtimestamp(

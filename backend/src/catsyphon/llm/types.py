@@ -28,4 +28,3 @@ class LLMResponse:
     finish_reason: str
     usage: LLMUsage
     raw_response: Any | None = None
-

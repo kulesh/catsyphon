@@ -28,4 +28,3 @@ def run_to_provenance_dict(run: AnalysisRun) -> dict[str, Any]:
         "latency_ms": run.latency_ms,
         "status": run.status,
     }
-

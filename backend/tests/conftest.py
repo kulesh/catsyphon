@@ -28,19 +28,19 @@ warnings.filterwarnings(
 )
 
 
-
 def pytest_configure():
     """Suppress coverage sqlite ResourceWarning emitted during GC."""
     default_hook = sys.unraisablehook
 
     def _hook(unraisable):
-        if isinstance(unraisable.exc_value, ResourceWarning) and "unclosed database" in str(
-            unraisable.exc_value
-        ):
+        if isinstance(
+            unraisable.exc_value, ResourceWarning
+        ) and "unclosed database" in str(unraisable.exc_value):
             return
         default_hook(unraisable)
 
     sys.unraisablehook = _hook
+
 
 # Reload database connection module to pick up the override early
 import importlib

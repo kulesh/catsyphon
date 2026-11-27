@@ -180,11 +180,15 @@ class TestTokenAnalyticsScanner:
         claude_dir = tmp_path / "claude"
         claude_dir.mkdir()
         stats_file = claude_dir / "stats-cache.json"
-        stats_file.write_text(json.dumps({
-            "version": 1,
-            "totalSessions": 42,
-            "totalMessages": 1000,
-        }))
+        stats_file.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "totalSessions": 42,
+                    "totalMessages": 1000,
+                }
+            )
+        )
 
         scan_token_analytics(db_session, sample_workspace.id, [str(claude_dir)])
 
@@ -225,7 +229,9 @@ class TestPluginInventoryScanner:
         scan_plugin_inventory(db_session, sample_workspace.id, [str(claude_dir)])
 
         repo = ArtifactRepository(db_session)
-        snapshots = repo.get_snapshots_by_source(sample_workspace.id, "plugin_inventory")
+        snapshots = repo.get_snapshots_by_source(
+            sample_workspace.id, "plugin_inventory"
+        )
         assert len(snapshots) == 1
         assert snapshots[0].body["version"] == 2
 
@@ -236,9 +242,7 @@ class TestSettingsConfigScanner:
 
         claude_dir = tmp_path / "claude"
         claude_dir.mkdir()
-        (claude_dir / "settings.json").write_text(
-            json.dumps({"effortLevel": "high"})
-        )
+        (claude_dir / "settings.json").write_text(json.dumps({"effortLevel": "high"}))
 
         scan_settings_config(db_session, sample_workspace.id, [str(claude_dir)])
 
@@ -279,6 +283,8 @@ class TestStandalonePlansScanner:
         scan_standalone_plans(db_session, sample_workspace.id, [str(claude_dir)])
 
         repo = ArtifactRepository(db_session)
-        snapshots = repo.get_snapshots_by_source(sample_workspace.id, "standalone_plans")
+        snapshots = repo.get_snapshots_by_source(
+            sample_workspace.id, "standalone_plans"
+        )
         assert len(snapshots) == 1
         assert snapshots[0].body["filename"] == "cool-plan.md"
