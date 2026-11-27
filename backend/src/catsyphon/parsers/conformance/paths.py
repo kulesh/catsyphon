@@ -5,6 +5,7 @@ the value itself::
 
     assistant:message.content[tool_use].input.file_path
     system/compact_boundary:compactMetadata.preTokens
+    response_item/function_call:payload.arguments
     attachment:attachment<edited_text_file>.filename
 
 The part before the colon is the *record kind* (the record's ``type``, plus
@@ -42,12 +43,19 @@ Slot = tuple[str, Any, Any]
 
 
 def record_kind(record: dict[str, Any]) -> str:
-    """Return the discriminator for a top-level record."""
+    """Return the discriminator for a top-level record.
+
+    Claude Code refines ``type`` with ``subtype``; Codex puts the refinement
+    in ``payload.type``.
+    """
     kind = record.get("type")
     if not isinstance(kind, str):
         return "<untyped>"
-    subtype = record.get("subtype")
-    return f"{kind}/{subtype}" if isinstance(subtype, str) else kind
+    detail = record.get("subtype")
+    if not isinstance(detail, str):
+        payload = record.get("payload")
+        detail = payload.get("type") if isinstance(payload, dict) else None
+    return f"{kind}/{detail}" if isinstance(detail, str) else kind
 
 
 def _tag(value: Any) -> str | None:
@@ -73,7 +81,12 @@ def _walk(value: Any, path: str, depth: int) -> Iterator[Slot]:
             tag = _tag(child)
             # A tag equal to its own key (message.type == "message") adds
             # nothing and would split one path into two spellings.
-            tagged = f"{child_path}<{tag}>" if tag and tag != key else child_path
+            in_kind = depth == 0 and key == "payload"  # already in the kind
+            tagged = (
+                f"{child_path}<{tag}>"
+                if tag and tag != key and not in_kind
+                else child_path
+            )
             if not child:
                 yield tagged, value, key
             yield from _walk(child, tagged, depth + 1)

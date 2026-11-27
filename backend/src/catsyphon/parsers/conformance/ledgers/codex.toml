@@ -1,0 +1,109 @@
+# Format ledger for Codex rollout files (~/.codex/sessions/**/rollout-*.jsonl).
+#
+# See claude_code.toml for what the two tables mean and how patterns work.
+#
+# A rollout file tells each story twice. response_item records are the items
+# exchanged with the model; event_msg records are the UI's commentary on the
+# same items. The parser reads messages, reasoning and tool calls from
+# response_item, and takes from event_msg only what the items lack: token
+# counts and how each tool call ended.
+
+[consumed]
+"*:type" = "record kind; routes the record"
+"*:payload.type" = "record kind; routes the record"
+"*:timestamp" = "message.timestamp; conversation start and end"
+
+"session_meta:payload.id" = "conversation.session_id"
+"session_meta:payload.cwd" = "conversation.working_directory"
+"session_meta:payload.cli_version" = "conversation.agent_version"
+"session_meta:payload.git.branch" = "conversation.git_branch"
+"session_meta:payload.{originator,source}" = "recognises the file as Codex; conversation.metadata.source"
+"session_meta:payload.model_provider" = "conversation.metadata.model_provider"
+"turn_context:payload.model" = "message.model for the assistant messages that follow"
+
+"response_item/message:payload.role" = "message.role; developer and system items are skipped"
+"response_item/message:payload.content[{input_text,output_text}].{type,text}" = "message.content"
+"response_item/reasoning:payload.summary[summary_text].*" = "thinking_content of the assistant message before it"
+"response_item/*:payload.call_id" = "pairs a tool call with its output"
+"response_item/*:payload.name" = "tool_call.tool_name"
+"response_item/function_call:payload.arguments" = "tool_call.parameters, decoded from a JSON string"
+"response_item/custom_tool_call:payload.input" = "tool_call.parameters.input, e.g. a patch"
+"response_item/*:payload.action**" = "tool_call.parameters for built-in tools (web search, local shell)"
+"response_item/*:payload.output**" = "tool_call.result"
+
+"event_msg/token_count:payload.info.{total_token_usage,last_token_usage}.{input_tokens,cached_input_tokens,cache_write_input_tokens,output_tokens,reasoning_output_tokens}" = "message.token_usage, as the difference between consecutive running totals"
+"event_msg/exec_command_end:payload.{call_id,exit_code}" = "tool_call.success for shell commands"
+"event_msg/patch_apply_end:payload.{call_id,success}" = "tool_call.success for patches"
+"event_msg/patch_apply_end:payload.changes**" = "message.code_changes and conversation.files_touched"
+"event_msg/mcp_tool_call_end:payload.call_id" = "tool_call.success for MCP calls"
+"event_msg/mcp_tool_call_end:payload.result**" = "tool_call.success for MCP calls"
+
+[ignored]
+# Envelope
+"*:ordinal" = "record sequence number, CLI 0.15x; file order is used"
+"*:payload.source_line" = "not part of the format: added by the export tool of one public dataset"
+"*:payload.internal_chat_message_metadata_passthrough**" = "turn id and creation time of the item"
+"*:payload.metadata.turn_id" = "turn the item belongs to"
+"*:payload.turn_id" = "turn the record belongs to. Needed to group a run's records by turn (roadmap Phase 1)"
+
+# UI events that repeat a response_item
+"event_msg/agent_message:**" = "repeats the assistant message item that follows; reading both doubled every assistant message"
+"event_msg/user_message:**" = "the text the human typed. The message item is parsed instead, which also covers injected context; telling the two apart is an oversight signal (roadmap Phase 3)"
+"event_msg/agent_reasoning:**" = "repeats the reasoning item's summary"
+"event_msg/agent_reasoning_raw_content:**" = "repeats the reasoning item"
+
+# Response items
+"response_item/*:payload.id" = "item id"
+"response_item/*:payload.status" = "item status; a call's outcome comes from its output and end event"
+"response_item/message:payload.phase" = "commentary vs final answer. Kept in raw form only; would let analysis separate progress updates from results"
+"response_item/message:payload.content[input_image].**" = "image input"
+"response_item/message:payload.end_turn" = "whether the item ended the turn"
+"response_item/reasoning:payload.encrypted_content" = "opaque reasoning payload"
+"response_item/reasoning:payload.summary[]" = "empty summary"
+"response_item/reasoning:payload.summary" = "empty summary"
+"response_item/reasoning:payload.content**" = "raw reasoning text, when the CLI is configured to keep it"
+"response_item/function_call:payload.namespace" = "tool namespace"
+"response_item/tool_schema:**" = "tool definitions sent to the model"
+"response_item/ghost_snapshot:**" = "git snapshot bookkeeping for undo"
+"response_item/tool_search_call:payload.execution" = "where the tool search ran"
+"response_item/tool_search_call:payload.arguments**" = "tool search query"
+"response_item/tool_search_output:payload.{execution,tools**}" = "tool search results"
+"response_item/agent_message:**" = "message between agents in a multi-agent session. Not parsed; belongs to the run model (roadmap Phase 1)"
+
+# Session and turn settings
+"session_meta:payload.timestamp" = "session start; the record timestamp is used"
+"session_meta:payload.base_instructions**" = "system prompt"
+"session_meta:payload.dynamic_tools**" = "tool definitions"
+"session_meta:payload.git" = "null outside a git repository"
+"session_meta:payload.{context_window**,history_mode}" = "context window bookkeeping"
+"session_meta:payload.thread_source" = "how the thread was started"
+"session_meta:payload.{forked_from_id,agent_nickname,agent_role,agent_path,memory_mode,instructions,session_id,thread_id,parent_thread_id}" = "fork and multi-agent lineage. Not parsed; the parent link belongs to the run model (roadmap Phase 1)"
+"session_meta:payload.source.**" = "structured origin of a subagent session; belongs to the run model"
+"session_meta:payload.git.{commit_hash,repository_url}" = "commit and remote at session start. Join keys for outcome linkage (roadmap Phase 2)"
+"turn_context:payload.{cwd,current_date,timezone,summary,effort,personality,comp_hash,multi_agent_version,turn_id,root_turn_id,workspace_roots[],realtime_active,user_instructions,developer_instructions,truncation_policy**,final_output_json_schema**}" = "turn settings"
+"turn_context:payload.{approval_policy,approvals_reviewer,sandbox_policy**,permission_profile**,network**}" = "what the agent may do without asking. Delegation signal; promote with the run model (roadmap Phase 1)"
+"turn_context:payload.collaboration_mode**" = "plan vs default mode and its model settings"
+
+# Events
+"event_msg/token_count:payload.info.{total_token_usage,last_token_usage}.total_tokens" = "sum of the parts"
+"event_msg/token_count:payload.info.model_context_window" = "context window size"
+"event_msg/token_count:payload.info" = "null on events that carry only rate limits"
+"event_msg/token_count:payload.rate_limits**" = "account rate limit state"
+"event_msg/exec_command_end:payload.**" = "command, output and duration; the call item and its output are parsed"
+"event_msg/patch_apply_end:payload.{stdout,stderr,status}" = "patch tool output"
+"event_msg/mcp_tool_call_end:payload.{invocation**,duration**}" = "MCP server, tool and duration"
+"event_msg/task_started:**" = "turn start"
+"event_msg/task_complete:**" = "turn end, with duration and time to first token; candidate metric"
+"event_msg/turn_aborted:**" = "the human interrupted the turn. Steering signal; promote with steering events (roadmap Phase 3)"
+"event_msg/web_search_end:**" = "repeats the web search call item"
+"event_msg/item_completed:**" = "repeats a completed item"
+"event_msg/thread_settings_applied:**" = "settings change"
+"event_msg/context_compacted:**" = "marks a compaction; see compacted"
+"event_msg/thread_name_updated:**" = "session title. Not parsed: needs a conversation title field, as for Claude Code's ai-title"
+"event_msg/*:payload.{thread_id,turn_id}" = "ids"
+
+# Record kinds ignored whole
+"compacted:**" = "history replaced by a summary. Not parsed; should become conversation.compaction_events"
+"token_usage_record:**" = "usage per API response with its response id, CLI 0.15x. A more exact source than token_count, not yet used"
+"world_state:**" = "environment snapshot"
+"inter_agent_communication_metadata:**" = "multi-agent routing; belongs to the run model"

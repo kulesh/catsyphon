@@ -294,7 +294,7 @@ if __name__ == "__main__":
 @app.command(name="parse-eval")
 def parse_eval(
     paths: list[Path] = typer.Argument(
-        ..., help="Claude Code log files, or directories to search for *.jsonl"
+        ..., help="Session log files, or directories to search for *.jsonl"
     ),
     skeleton: Optional[Path] = typer.Option(
         None,
@@ -303,18 +303,19 @@ def parse_eval(
     ),
 ) -> None:
     """
-    Measure how faithfully the Claude Code parser reads real logs.
+    Measure how faithfully the parsers read real session logs.
 
-    Reports, per CLI version, the paths the format ledger has never
-    classified (drift) and the facts where parser and raw log disagree.
-    The output contains field names and counts, never log content, so it
-    is safe to paste into an issue. Exits 1 if anything does not conform.
+    Reports, per agent and CLI version, the paths the format ledger has
+    never classified (drift) and the facts where parser and raw log
+    disagree. The output contains field names and counts, never log
+    content, so it is safe to paste into an issue. Exits 1 if anything
+    does not conform.
     """
     from collections import Counter, defaultdict
 
     from rich.table import Table
 
-    from catsyphon.parsers.conformance import evaluate_claude_code
+    from catsyphon.parsers.conformance import evaluate
     from catsyphon.parsers.conformance.skeleton import skeletonize
 
     setup_logging(context="cli")
@@ -338,34 +339,36 @@ def parse_eval(
         count = skeletonize(files[0], skeleton)
         console.print(f"Wrote {count} scrubbed records to {skeleton}")
 
-    by_version: dict[str, list[Any]] = defaultdict(list)
-    unaccounted: Counter[str] = Counter()
+    def release(version: str) -> tuple[int, ...]:
+        return tuple(int(part) for part in re.findall(r"\d+", version)[:3])
+
+    groups: dict[tuple[str, str], list[Any]] = defaultdict(list)
+    unaccounted: dict[str, Counter[str]] = defaultdict(Counter)
     failed: Counter[str] = Counter()
     errors: Counter[str] = Counter()
     skipped = 0
     for file in files:
-        report = evaluate_claude_code(file)
-        if not report.is_session_log:
+        report = evaluate(file)
+        if report.log_format is None:
             skipped += 1
             continue
-        by_version[report.agent_version or "unknown"].append(report)
-        unaccounted.update(report.unaccounted)
-        failed.update(result.name for result in report.failed_invariants)
+        agent = report.log_format
+        groups[(agent.label, report.agent_version or "unknown")].append(report)
+        unaccounted[agent.name].update(report.unaccounted)
+        failed.update(f"{agent.label}: {r.name}" for r in report.failed_invariants)
         if report.error:
-            errors[report.error] += 1
+            errors[f"{agent.label}: {report.error}"] += 1
 
-    table = Table(title="Claude Code parser conformance")
+    table = Table(title="Parser conformance")
+    table.add_column("Agent")
     for column in ("CLI version", "Logs", "Conform", "Ledger coverage", "Drift paths"):
         table.add_column(column, justify="right")
-
-    def release(version: str) -> tuple[int, ...]:
-        return tuple(int(part) for part in re.findall(r"\d+", version)[:3])
-
-    for version in sorted(by_version, key=release):
-        reports = by_version[version]
+    for agent_label, version in sorted(groups, key=lambda g: (g[0], release(g[1]))):
+        reports = groups[(agent_label, version)]
         drift = {path for report in reports for path in report.unaccounted}
         coverage = sum(report.coverage for report in reports) / len(reports)
         table.add_row(
+            agent_label,
             version,
             str(len(reports)),
             str(sum(report.conforms for report in reports)),
@@ -375,8 +378,8 @@ def parse_eval(
     console.print(table)
     if skipped:
         console.print(
-            f"Skipped {skipped} file(s) with no sessionId or CLI version: "
-            "not Claude Code session logs."
+            f"Skipped {skipped} file(s) that name no CLI version: "
+            "not session logs in a known format."
         )
 
     if failed:
@@ -389,15 +392,17 @@ def parse_eval(
         console.print("\n[bold]Parser crashed[/bold] (logs affected)")
         for error, count in errors.most_common():
             console.print(f"  {count:>5}  {error}", markup=False)
-    if unaccounted:
+    for ledger_name, paths_seen in sorted(unaccounted.items()):
+        if not paths_seen:
+            continue
         console.print(
             "\n[bold]Paths not in the ledger[/bold] "
             "(add each to \\[consumed] or \\[ignored] in "
-            "parsers/conformance/ledgers/claude_code.toml)"
+            f"parsers/conformance/ledgers/{ledger_name}.toml)"
         )
-        for path, count in sorted(unaccounted.items()):
+        for path, count in sorted(paths_seen.items()):
             print(f'"{path}" = ""  # seen {count}x')
 
-    if failed or errors or unaccounted:
+    if failed or errors or any(unaccounted.values()):
         raise typer.Exit(1)
     console.print("\n[green]All logs conform.[/green]")

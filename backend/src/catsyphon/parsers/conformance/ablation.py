@@ -21,10 +21,9 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from catsyphon.parsers.claude_code import ClaudeCodeParser
-
 from .ledger import Ledger, LedgerEntry
 from .paths import iter_slots, read_records
+from .report import LogFormat
 
 # raw_data holds the record verbatim, so it changes under every ablation and
 # says nothing about whether the parser read the value.
@@ -52,8 +51,12 @@ def _stable(value: Any) -> Any:
     return value
 
 
-def parse_signature(records: list[dict[str, Any]], name: str) -> str:
+def parse_signature(
+    records: list[dict[str, Any]], name: str, log_format: LogFormat
+) -> str:
     """Parse *records* and return a comparable digest of the output."""
+    parser = log_format.parser()
+    clock = f"{type(parser).__module__}.datetime"
     with tempfile.TemporaryDirectory() as directory:
         # The file name is the session id fallback, so keep it stable.
         path = Path(directory) / name
@@ -61,8 +64,8 @@ def parse_signature(records: list[dict[str, Any]], name: str) -> str:
             for record in records:
                 handle.write(json.dumps(record) + "\n")
         try:
-            with patch("catsyphon.parsers.claude_code.datetime", _FrozenClock):
-                conversation = ClaudeCodeParser().parse(path)
+            with patch(clock, _FrozenClock):
+                conversation = parser.parse(path)
         except Exception as exc:
             return f"error:{type(exc).__name__}"
     return json.dumps(_stable(conversation), sort_keys=True, default=str)
@@ -98,18 +101,20 @@ class Influence:
     influential_in: list[str] = dataclasses.field(default_factory=list)
 
 
-def measure_influence(files: list[Path], ledger: Ledger) -> list[Influence]:
+def measure_influence(
+    files: list[Path], ledger: Ledger, log_format: LogFormat
+) -> list[Influence]:
     """Ablate every ledger entry against every file in the corpus."""
     influences = {entry.pattern: Influence(entry) for entry in ledger.entries}
     for file_path in files:
         records = read_records(file_path)
-        baseline = parse_signature(records, file_path.name)
+        baseline = parse_signature(records, file_path.name, log_format)
         for entry in ledger.entries:
             ablated, removed = without(records, ledger, entry)
             if not removed:
                 continue
             influence = influences[entry.pattern]
             influence.exercised_by.append(file_path.name)
-            if parse_signature(ablated, file_path.name) != baseline:
+            if parse_signature(ablated, file_path.name, log_format) != baseline:
                 influence.influential_in.append(file_path.name)
     return list(influences.values())

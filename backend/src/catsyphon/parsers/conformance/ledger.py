@@ -36,7 +36,7 @@ class Disposition(str, Enum):
     UNACCOUNTED = "unaccounted"
 
 
-def _compile(pattern: str) -> re.Pattern[str]:
+def _regex(pattern: str) -> str:
     out = []
     i = 0
     while i < len(pattern):
@@ -49,12 +49,16 @@ def _compile(pattern: str) -> re.Pattern[str]:
         elif pattern[i] == "{" and "}" in pattern[i:]:
             end = pattern.index("}", i)
             options = pattern[i + 1 : end].split(",")
-            out.append("(?:" + "|".join(re.escape(o) for o in options) + ")")
+            out.append("(?:" + "|".join(_regex(option) for option in options) + ")")
             i = end + 1
         else:
             out.append(re.escape(pattern[i]))
             i += 1
-    return re.compile("".join(out))
+    return "".join(out)
+
+
+def _compile(pattern: str) -> re.Pattern[str]:
+    return re.compile(_regex(pattern))
 
 
 @dataclass(frozen=True)

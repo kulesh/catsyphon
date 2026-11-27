@@ -114,6 +114,7 @@ class ClaudeCodeParser:
             "attachment",  # context injected by the harness
             "atis-latch",
             "cost-state",
+            "custom-title",
             "file-history-delta",
             "last-prompt",
             "mode",

@@ -25,7 +25,7 @@ STRUCTURAL_KEYS = frozenset(
         "perTurnEffort", "requestedModel", "advisorModel", "thinkingDisplay",
         "promptCacheRequested", "service_tier", "speed", "inference_geo",
         "renderedRole", "trigger", "status", "agentType", "hookEvent",
-        "hookName",
+        "hookName", "cli_version", "originator", "model_provider",
     }
 )  # fmt: skip
 
@@ -35,7 +35,7 @@ LINKING_KEYS = frozenset(
     {
         "uuid", "parentUuid", "sessionId", "agentId", "id", "tool_use_id",
         "leafUuid", "requestId", "promptId", "turnPromptId", "toolUseID",
-        "turnAttributionKey", "sourceToolAssistantUUID", "messageId",
+        "turnAttributionKey", "sourceToolAssistantUUID", "messageId", "call_id",
     }
 )  # fmt: skip
 

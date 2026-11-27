@@ -102,11 +102,12 @@ Nothing else is credible until current sessions ingest correctly and the suite i
 - [x] Token usage counted once per API message instead of once per content block (was about 2.5x overstated). Stored counts change only on re-ingest
 - [x] Tool results that fall in the next chunk are paired with their call; an unanswered call has no result instead of an empty one
 - [x] Project cost view reads cache tokens under the key the parser writes
-- [x] Public-log harvest from the Hugging Face Hub as an eval corpus; nine real sessions across seven CLI versions committed as scrubbed fixtures
+- [x] Public-log harvest from the Hugging Face Hub as an eval corpus; twelve real sessions (nine Claude Code, three Codex) committed as scrubbed fixtures
 - [ ] Session title from `ai-title`: needs a conversation title field carried through `MessageChunk` and ingestion
 - [ ] Promote the delegation signals (`entrypoint`, `clientPlatform`, `permissionMode`, `turnOrigin`, `madeBy`, `requestedModel`) out of `raw_data` into queryable fields; lands with the run model in Phase 1
-- [ ] Codex parser: its own ledger and invariants, seeded from public rollout files on the Hub (`--agent codex`)
-- [x] Repair the 52 failing or erroring tests (backend suite: 1198 passed, 0 failed)
+- [x] Codex parser rebuilt against public rollout files: it extracted no tool calls or token usage and doubled every assistant message. It now yields tool calls with results and success, code changes, token usage, model and git branch, with its own ledger and invariants
+- [ ] Wire Codex file touches into ingestion (it derives them from Claude Code tool names), and parse Codex compaction records
+- [x] Repair the 52 failing or erroring tests (backend suite green)
 - [ ] Add GitHub Actions: pytest, mypy, ruff, frontend tsc and vitest
 - [ ] Format canary: scheduled job that harvests the newest public sessions (`scripts/harvest_public_logs.py`) and runs `catsyphon parse-eval` on them; optionally also a scripted session on the latest CLI
 - [ ] Pricing: prefer the vendor-computed cost in the log's `cost-state` record; fall back to a maintained data file; surface "unpriced model" in the UI instead of a blank

@@ -18,14 +18,36 @@ from pathlib import Path
 
 import pytest
 
-from catsyphon.parsers.conformance import Disposition, Ledger, evaluate_claude_code
+from catsyphon.parsers.conformance import (
+    FORMATS,
+    Disposition,
+    Ledger,
+    LogFormat,
+    detect,
+    evaluate,
+)
 from catsyphon.parsers.conformance.ablation import measure_influence
-from catsyphon.parsers.conformance.paths import iter_paths, record_kind
+from catsyphon.parsers.conformance.paths import iter_paths, read_records, record_kind
 from catsyphon.parsers.conformance.skeleton import skeletonize
 
 FIXTURES = Path(__file__).parent / "fixtures"
-CORPUS = sorted(FIXTURES.rglob("*.jsonl"))
-CORPUS_IDS = [str(path.relative_to(FIXTURES)) for path in CORPUS]
+# Every fixture in a known format, Claude Code and Codex alike. Fixtures in
+# no known format (malformed input, a stray text file) test other things.
+CORPUS = [
+    path
+    for path in sorted(Path(__file__).parent.parent.rglob("fixtures/**/*.jsonl"))
+    if detect(read_records(path)) is not None
+]
+CORPUS_IDS = [path.name for path in CORPUS]
+
+
+def corpus_of(log_format: LogFormat) -> list[Path]:
+    return [
+        path
+        for path in CORPUS
+        if (detected := detect(read_records(path))) and detected[0] is log_format
+    ]
+
 
 # Invariants the parser is known to violate, per fixture ("*" for all).
 # Each is a bug with a reason. The xfail is strict, so an entry turns the
@@ -45,6 +67,9 @@ class TestPaths:
             "system/api_error"
         )
         assert record_kind({"type": "user"}) == "user"
+        assert record_kind(
+            {"type": "response_item", "payload": {"type": "function_call"}}
+        ) == ("response_item/function_call")
         assert record_kind({}) == "<untyped>"
 
     def test_paths_fold_in_union_tags(self) -> None:
@@ -112,18 +137,18 @@ class TestSkeleton:
 @pytest.mark.parametrize("log", CORPUS, ids=CORPUS_IDS)
 class TestCorpus:
     def test_every_path_is_accounted_for(self, log: Path) -> None:
-        report = evaluate_claude_code(log)
+        report = evaluate(log)
         assert not report.unaccounted, (
             f"{len(report.unaccounted)} paths in {log.name} are not in the ledger. "
             "Classify each as consumed or ignored in "
-            "parsers/conformance/ledgers/claude_code.toml:\n"
+            f"parsers/conformance/ledgers/{report.log_format.name}.toml:\n"
             + "\n".join(sorted(report.unaccounted))
         )
 
     def test_parser_agrees_with_the_raw_log(
         self, log: Path, request: pytest.FixtureRequest
     ) -> None:
-        report = evaluate_claude_code(log)
+        report = evaluate(log)
         assert report.error is None
 
         failures = {result.name: result for result in report.failed_invariants}
@@ -139,12 +164,15 @@ class TestCorpus:
 
 
 class TestLedgerIsHonest:
-    @pytest.fixture(scope="class")
-    def influences(self) -> dict[str, tuple[Disposition, list[str], list[str]]]:
-        ledger = Ledger.load("claude_code")
+    @pytest.fixture(scope="class", params=FORMATS, ids=[f.name for f in FORMATS])
+    def influences(
+        self, request: pytest.FixtureRequest
+    ) -> dict[str, tuple[Disposition, list[str], list[str]]]:
+        log_format: LogFormat = request.param
+        ledger = Ledger.load(log_format.name)
         return {
             i.entry.pattern: (i.entry.disposition, i.exercised_by, i.influential_in)
-            for i in measure_influence(CORPUS, ledger)
+            for i in measure_influence(corpus_of(log_format), ledger, log_format)
         }
 
     def test_consumed_entries_change_the_output_when_removed(

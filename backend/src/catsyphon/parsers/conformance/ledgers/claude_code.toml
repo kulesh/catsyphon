@@ -134,6 +134,7 @@
 "file-history-delta:**" = "incremental file backup bookkeeping"
 "system/turn_duration:durationMs" = "wall time of a turn; candidate metric"
 "system/turn_duration:messageCount" = "records in a turn"
+"custom-title:**" = "session title set by the human. Not parsed: needs a conversation title field, as for ai-title"
 "last-prompt:**" = "resume bookkeeping"
 "atis-latch:**" = "harness internals"
 "tools-used:**" = "tool names used so far; derivable from tool calls"
