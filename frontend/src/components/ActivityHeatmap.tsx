@@ -12,8 +12,6 @@ export default function ActivityHeatmap({ data }: ActivityHeatmapProps) {
 
   const maxCount = Math.max(...data.map((d) => d.count), 1);
   const cellSize = 24;
-  const gap = 2;
-  const labelWidth = 30;
 
   // Build hour → count map
   const hourMap = new Map(data.map((d) => [d.hour, d.count]));

@@ -16,6 +16,20 @@ vi.mock('@/lib/api-setup', () => ({
   generateSlug: vi.fn(),
 }));
 
+// Mock WorkspaceContext (Setup activates the newly created workspace)
+const mockSetCurrentWorkspace = vi.fn();
+const mockRefreshWorkspaces = vi.fn();
+vi.mock('@/contexts/WorkspaceContext', () => ({
+  useWorkspace: () => ({
+    currentWorkspace: null,
+    workspaces: [],
+    setCurrentWorkspace: mockSetCurrentWorkspace,
+    isLoading: false,
+    error: null,
+    refreshWorkspaces: mockRefreshWorkspaces,
+  }),
+}));
+
 // Mock useNavigate
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -46,6 +60,7 @@ const mockWorkspace = {
 describe('Setup', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockRefreshWorkspaces.mockResolvedValue(undefined);
     // Setup default generateSlug behavior
     vi.mocked(apiSetup.generateSlug).mockImplementation((name: string) =>
       name.toLowerCase().replace(/\s+/g, '-')
@@ -379,6 +394,10 @@ describe('Setup', () => {
       await waitFor(() => {
         expect(screen.getByText(/INITIALIZATION COMPLETE/)).toBeInTheDocument();
       });
+
+      // The new workspace becomes the active one and the list is reloaded
+      expect(mockSetCurrentWorkspace).toHaveBeenCalledWith(mockWorkspace);
+      expect(mockRefreshWorkspaces).toHaveBeenCalledTimes(1);
     });
 
     it('should show loading state while creating workspace', async () => {
