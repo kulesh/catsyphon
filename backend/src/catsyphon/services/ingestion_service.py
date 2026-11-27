@@ -26,7 +26,10 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from catsyphon.config import settings
-from catsyphon.db.repositories.collector_session import CollectorSessionRepository
+from catsyphon.db.repositories.collector_session import (
+    CollectorSessionRepository,
+    FileTouch,
+)
 from catsyphon.db.repositories.raw_log import RawLogRepository
 from catsyphon.models.db import IngestionJob
 from catsyphon.parsers.registry import ParserRegistry
@@ -447,16 +450,17 @@ class IngestionService:
                 files_touched_count = 0
                 session_completed = False
 
-                # Accumulate file touches for batch insert
-                pending_file_touches: list[tuple[str, str, datetime]] = []
+                # Accumulate file touches for batch insert.
+                #
+                # Writes come from the parser's code changes, which carry the
+                # kind of change and its size for any agent. A tool call that
+                # is known to modify a file is the fallback when the parser
+                # reported no code change for it; a code change for the same
+                # file at the same moment replaces it.
+                reads: list[FileTouch] = []
+                writes: dict[tuple[str, datetime], FileTouch] = {}
 
-                # Tools for file tracking
-                file_modifying_tools = {
-                    "Edit": "write",
-                    "Write": "write",
-                    "NotebookEdit": "write",
-                    "MultiEdit": "write",
-                }
+                file_modifying_tools = {"Edit", "Write", "NotebookEdit", "MultiEdit"}
                 file_reading_tools = {"Read", "Glob", "Grep"}
 
                 for event in new_events:
@@ -496,17 +500,25 @@ class IngestionService:
 
                             if file_path:
                                 if tool_name in file_modifying_tools:
-                                    pending_file_touches.append(
-                                        (
-                                            file_path,
-                                            file_modifying_tools[tool_name],
-                                            event.emitted_at,
-                                        )
+                                    writes.setdefault(
+                                        (file_path, event.emitted_at),
+                                        FileTouch(file_path, "edit", event.emitted_at),
                                     )
                                 elif tool_name in file_reading_tools:
-                                    pending_file_touches.append(
-                                        (file_path, "read", event.emitted_at)
+                                    reads.append(
+                                        FileTouch(file_path, "read", event.emitted_at)
                                     )
+
+                        for change in event.data.get("code_changes") or []:
+                            changed_path = change.get("file_path")
+                            if changed_path:
+                                writes[(changed_path, event.emitted_at)] = FileTouch(
+                                    changed_path,
+                                    change.get("change_type") or "edit",
+                                    event.emitted_at,
+                                    change.get("lines_added") or 0,
+                                    change.get("lines_deleted") or 0,
+                                )
 
                     # Handle session_end
                     if event.type == "session_end":
@@ -522,6 +534,7 @@ class IngestionService:
                         session_completed = True
 
                 # Batch-insert accumulated file touches
+                pending_file_touches = reads + list(writes.values())
                 if pending_file_touches:
                     files_touched_count = self.session_repo.add_file_touches_batch(
                         conversation=conversation,
@@ -773,6 +786,16 @@ class IngestionService:
             data["stop_reason"] = msg.stop_reason
         if msg.thinking_metadata:
             data["thinking_metadata"] = msg.thinking_metadata
+        if msg.code_changes:
+            data["code_changes"] = [
+                {
+                    "file_path": change.file_path,
+                    "change_type": change.change_type,
+                    "lines_added": change.lines_added,
+                    "lines_deleted": change.lines_deleted,
+                }
+                for change in msg.code_changes
+            ]
 
         events.append(
             self._create_event(

@@ -697,6 +697,17 @@ class CodexParser:
             is_last=is_eof,
             partial_hash=partial_hash,
             file_size=file_size,
+            compaction_events=[
+                # Codex records that history was replaced, not why or how
+                # large the context was.
+                {
+                    "timestamp": rec.timestamp.isoformat(),
+                    "trigger": None,
+                    "pre_tokens": None,
+                }
+                for rec in records
+                if rec.type == "compacted"
+            ],
         )
 
     # ------------------------------------------------------------------
@@ -710,11 +721,13 @@ class CodexParser:
 
         meta = self.parse_metadata(file_path)
         all_messages: list[ParsedMessage] = []
+        compaction_events: list[dict[str, Any]] = []
         offset = 0
 
         while True:
             chunk = self.parse_messages(file_path, offset)
             all_messages.extend(chunk.messages)
+            compaction_events.extend(chunk.compaction_events)
             offset = chunk.next_offset
             if chunk.is_last:
                 break
@@ -742,6 +755,7 @@ class CodexParser:
             parent_session_id=None,
             context_semantics={},
             agent_metadata={},
+            compaction_events=compaction_events,
         )
 
     # ------------------------------------------------------------------

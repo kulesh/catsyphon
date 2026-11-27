@@ -16,7 +16,7 @@ import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional, Sequence
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -35,6 +35,16 @@ from catsyphon.models.db import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+class FileTouch(NamedTuple):
+    """One read or change of a file during a session."""
+
+    file_path: str
+    change_type: str  # read, create, edit, delete
+    timestamp: datetime
+    lines_added: int = 0
+    lines_deleted: int = 0
 
 
 def _utc_now() -> datetime:
@@ -867,7 +877,7 @@ class CollectorSessionRepository(BaseRepository[Conversation]):
     def add_file_touches_batch(
         self,
         conversation: Conversation,
-        touches: list[tuple[str, str, datetime]],
+        touches: Sequence[FileTouch | tuple[str, str, datetime]],
     ) -> int:
         """
         Batch-insert multiple file touched records in a single operation.
@@ -878,7 +888,8 @@ class CollectorSessionRepository(BaseRepository[Conversation]):
 
         Args:
             conversation: Parent conversation
-            touches: List of (file_path, change_type, timestamp) tuples
+            touches: File touches; a bare (file_path, change_type, timestamp)
+                tuple is a touch with no line counts
 
         Returns:
             Number of records added
@@ -892,11 +903,13 @@ class CollectorSessionRepository(BaseRepository[Conversation]):
             FileTouched(
                 conversation_id=conversation.id,
                 epoch_id=epoch.id,
-                file_path=file_path,
-                change_type=change_type,
-                timestamp=_to_naive_utc(timestamp),
+                file_path=touch.file_path,
+                change_type=touch.change_type,
+                lines_added=touch.lines_added,
+                lines_deleted=touch.lines_deleted,
+                timestamp=_to_naive_utc(touch.timestamp),
             )
-            for file_path, change_type, timestamp in touches
+            for touch in (FileTouch(*touch) for touch in touches)
         ]
         self.session.add_all(records)
 

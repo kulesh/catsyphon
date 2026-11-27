@@ -103,7 +103,7 @@
 "event_msg/*:payload.{thread_id,turn_id}" = "ids"
 
 # Record kinds ignored whole
-"compacted:**" = "history replaced by a summary. Not parsed; should become conversation.compaction_events"
+"compacted:**" = "the summary and replacement history. Only the fact and time of compaction are kept, in conversation.compaction_events"
 "token_usage_record:**" = "usage per API response with its response id, CLI 0.15x. A more exact source than token_count, not yet used"
 "world_state:**" = "environment snapshot"
 "inter_agent_communication_metadata:**" = "multi-agent routing; belongs to the run model"

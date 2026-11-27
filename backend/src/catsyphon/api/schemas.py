@@ -1294,6 +1294,11 @@ class EventData(BaseModel):
         None, description="Thinking level settings"
     )
     stop_reason: Optional[str] = Field(None, description="Why generation stopped")
+    code_changes: Optional[list[dict[str, Any]]] = Field(
+        None,
+        description="Files this message changed: file_path, change_type "
+        "(create, edit, delete), lines_added, lines_deleted",
+    )
     raw_data: Optional[dict[str, Any]] = Field(
         None, description="Original message data"
     )

@@ -282,3 +282,21 @@ class TestRolloutRecords:
         log = self._write(tmp_path, [self._assistant("hi")])
 
         assert CodexParser().parse_metadata(log).git_branch == "main"
+
+    def test_compaction_is_recorded(self, tmp_path: Path) -> None:
+        log = self._write(
+            tmp_path,
+            [
+                self._assistant("before"),
+                {
+                    "type": "compacted",
+                    "payload": {"message": "", "replacement_history": []},
+                },
+                self._assistant("after"),
+            ],
+        )
+
+        conversation = CodexParser().parse(log)
+
+        assert len(conversation.compaction_events) == 1
+        assert conversation.compaction_events[0]["timestamp"].startswith("2026-08-13")
