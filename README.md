@@ -9,26 +9,26 @@ Analyze your AI coding assistant conversations. Track what works, find patterns,
 ## Quick Start
 
 ```bash
-# Clone and setup
 git clone https://github.com/kulesh/catsyphon.git && cd catsyphon
-cp .env.example .env
-
-# Start everything
-docker-compose up -d
-cd backend && uv sync --all-extras && uv run alembic upgrade head
-uv run catsyphon serve &
-cd ../frontend && pnpm install && pnpm dev
+./catsyphon up
 ```
 
-Open **http://localhost:5173** and start ingesting your Claude Code logs.
+Open **http://localhost:3000**. CatSyphon finds your Claude Code (`~/.claude/projects/`) and Codex (`~/.codex/sessions/`) logs and starts importing them.
 
-**Where are my logs?** `~/.claude/projects/` contains your Claude Code conversation history.
+> **Needs**: Docker. Nothing else.
 
-> **Prerequisites**: Python 3.11+, Node 20+, Docker, [uv](https://github.com/astral-sh/uv), [pnpm](https://pnpm.io/)
->
-> Use [mise](https://mise.jdx.dev/) to install tools automatically: `mise install`
->
-> **Optional**: Configure `LLM_PROVIDER`, `LLM_MODEL`, and the matching provider API key in `.env` for AI-powered analytics/tagging.
+### Collect from several machines
+
+One machine holds the data; the others send their logs to it.
+
+```bash
+./catsyphon enroll        # on the collector: prints a one-line command
+# run that command on each machine to collect from
+```
+
+Each machine then ships its sessions when an agent turn ends, with no daemon to run. The collector parses and analyses everything, per machine and in total. See [Team Deployment](docs/guides/enterprise-deployment.md), including what is and is not secured yet.
+
+> **Optional**: set `LLM_PROVIDER`, `LLM_MODEL` and the matching API key in `.env` for AI-powered tagging.
 
 ---
 
@@ -141,8 +141,8 @@ pnpm tsc --noEmit               # Type check
 | I want to... | Start here |
 |-------------|------------|
 | **Analyze my own logs locally** | [Getting Started](docs/guides/getting-started.md) |
-| **Deploy for my team/company** | [Enterprise Deployment](docs/guides/enterprise-deployment.md) |
-| **Run multi-Mac edge sensors into one central collector** | [Edge Sensors (macOS)](docs/collectors/edge-sensors-macos.md) |
+| **Collect from my team's machines** | [Team Deployment](docs/guides/enterprise-deployment.md) |
+| **Use aiobscura as the sensor (local TUI plus forwarding)** | [aiobscura Edge Sensors](docs/collectors/edge-sensors-macos.md) |
 | **Build a parser plugin** | [Parser SDK](docs/guides/plugin-sdk.md) |
 | **Build a collector client** | [Collector SDK](docs/collectors/sdk.md) |
 | **Contribute to CatSyphon** | [Contributing](CONTRIBUTING.md) |
@@ -155,13 +155,13 @@ See the [Documentation Index](docs/INDEX.md) for the full navigation hub.
 
 ### For Users
 - [Getting Started](docs/guides/getting-started.md) - Quick start for individual users
-- [Enterprise Deployment](docs/guides/enterprise-deployment.md) - Team/organization setup
+- [Team Deployment](docs/guides/enterprise-deployment.md) - One collector, many sensors
 
 ### For Developers
 - [Parser SDK](docs/guides/plugin-sdk.md) - Add support for other AI assistants
 - [Collector SDK](docs/collectors/sdk.md) - Build HTTP clients for CatSyphon
 - [Collector Protocol](docs/collectors/protocol.md) - Event streaming API specification
-- [Edge Sensors (macOS)](docs/collectors/edge-sensors-macos.md) - 24/7 multi-machine setup to central collector
+- [aiobscura Edge Sensors](docs/collectors/edge-sensors-macos.md) - aiobscura as the sensor
 - [OTEL Ingestion](docs/reference/otel-ingestion.md) - Ingest Codex OTLP events
 - [API Reference](docs/reference/api-reference.md) - REST API documentation
 

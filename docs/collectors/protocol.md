@@ -158,3 +158,15 @@ Validation rules currently enforced:
 - `observed_at`: when collector observed/parsed the event.
 - server ingest time is tracked internally by CatSyphon.
 
+## Sensors: shipping raw logs
+
+A sensor is the simplest client. It sends session log files unparsed and the server does the rest. See [Team Deployment](../guides/enterprise-deployment.md).
+
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `GET /sensors/sensor.py` | none | The sensor script, served by the collector so versions match |
+| `POST /sensors/join` | enrollment token in the body | Register `<username>@<hostname>`; returns `collector_id` and `api_key`. Joining again replaces the key |
+| `POST /sensors/logs` | `Authorization: Bearer <api_key>`, `X-Collector-ID` | Body is one `.jsonl` log, optionally gzip (`Content-Encoding: gzip`); `X-Log-Name` carries the file name. Resending is idempotent; a grown file adds only new messages |
+| `GET /sensors` | `X-Workspace-Id` | Sensors in the workspace with session and message counts and last-seen time |
+
+`GET /conversations?collector_id=<id>` narrows sessions to one sensor.

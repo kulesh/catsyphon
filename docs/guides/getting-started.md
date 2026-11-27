@@ -2,83 +2,44 @@
 
 **For individual developers who want to analyze their AI coding assistant conversations.**
 
-This guide gets you up and running with CatSyphon in about 10 minutes.
+This guide gets you up and running with CatSyphon in a few minutes.
 
 ---
 
 ## What You'll Need
 
-- **Docker Desktop** - For running the database
-- **Your Claude Code logs** - Usually in `~/.claude/projects/`
-
-That's it! We'll handle the rest.
+- **Docker** (Docker Desktop, Colima, or any other runtime)
+- **Your session logs**: Claude Code keeps them in `~/.claude/projects/`, Codex in `~/.codex/sessions/`
 
 ---
 
-## Quick Install
-
-### Option 1: One-Line Setup (Recommended)
+## Install
 
 ```bash
-curl -sSL https://catsyphon.dev/install.sh | bash
-```
-
-This installs CatSyphon and opens the web UI automatically.
-
-### Option 2: Manual Setup
-
-```bash
-# Clone the repository
 git clone https://github.com/kulesh/catsyphon.git
 cd catsyphon
-
-# Copy environment file
-cp .env.example .env
-
-# Start the database
-docker-compose up -d
-
-# Install and start backend
-cd backend
-pip install uv  # If you don't have uv
-uv sync --all-extras
-uv run alembic upgrade head
-uv run catsyphon serve &
-
-# Install and start frontend
-cd ../frontend
-npm install -g pnpm  # If you don't have pnpm
-pnpm install
-pnpm dev
+./catsyphon up
 ```
 
-Open **http://localhost:5173** in your browser.
+`./catsyphon up` finds your Claude Code and Codex log directories, starts the database, API and web UI, and begins importing. When it prints `Ready`, open **http://localhost:3000**.
+
+```bash
+./catsyphon status    # what is running
+./catsyphon logs      # backend logs
+./catsyphon down      # stop; your data is kept
+./catsyphon reset     # delete everything and start over
+```
+
+To collect from more than one machine, see [Team Deployment](enterprise-deployment.md). To work on CatSyphon itself, see [Contributing](../../CONTRIBUTING.md).
 
 ---
 
-## Import Your First Logs
+## Your First Logs
 
-### Step 1: Find Your Logs
+`./catsyphon up` already watches the log directories it found, so sessions appear without further setup. To add another directory, go to **Ingestion** in the sidebar and choose **Add Directory**.
 
-Claude Code stores conversation logs in:
+### Explore Your Data
 
-| OS | Location |
-|----|----------|
-| macOS/Linux | `~/.claude/projects/` |
-| Windows | `%USERPROFILE%\.claude\projects\` |
-
-Each project folder contains JSONL files with your conversations.
-
-### Step 2: Add a Watch Directory
-
-1. Go to **Ingestion** in the sidebar
-2. Click **Add Directory**
-3. Enter the path to your Claude Code logs folder
-4. Click **Start Watching**
-
-CatSyphon will automatically import existing logs and watch for new ones.
-
-### Step 3: Explore Your Data
 
 - **Dashboard** - Overview of all your sessions
 - **Sessions** - Browse individual conversations
@@ -112,11 +73,11 @@ An overall effectiveness score based on:
 
 ## Optional: AI-Powered Tagging
 
-For deeper insights, add your OpenAI API key to enable automatic tagging:
+For deeper insights, let CatSyphon tag sessions with an LLM:
 
-1. Edit `.env` in the CatSyphon folder
-2. Add: `OPENAI_API_KEY=sk-your-key-here`
-3. Restart the backend
+1. Copy `.env.example` to `.env`
+2. Set `LLM_PROVIDER`, `LLM_MODEL` and the matching API key (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `GOOGLE_API_KEY`)
+3. Run `./catsyphon up` again
 
 CatSyphon will analyze sessions for:
 - Intent (feature, bug fix, refactor, learning)
@@ -130,23 +91,21 @@ CatSyphon will analyze sessions for:
 
 ## Troubleshooting
 
-### "Database connection failed"
-Make sure Docker is running:
+### `./catsyphon up` says Docker is not running or resources are too low
+
+Start your Docker runtime. CatSyphon asks for at least 4 CPUs and 4 GB of memory; raise the runtime's limits, or lower the check with `MIN_DOCKER_CPUS` and `MIN_DOCKER_MEMORY_GB`.
+
+### No sessions appear
+
 ```bash
-docker-compose up -d
+./catsyphon status          # shows which log directories were detected
+ls ~/.claude/projects/      # should contain .jsonl files
+./catsyphon logs            # ingestion errors show up here
 ```
 
-### "No logs found"
-Check the log path exists and contains `.jsonl` files:
-```bash
-ls ~/.claude/projects/
-```
+### Something else
 
-### "Frontend won't start"
-Make sure you're in the frontend directory:
-```bash
-cd frontend && pnpm dev
-```
+`./catsyphon logs` first. `./catsyphon reset` followed by `./catsyphon up` starts from an empty database.
 
 ---
 

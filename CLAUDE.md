@@ -60,6 +60,7 @@ frontend/src/
 - `parsers/codex.py` — OpenAI Codex parser implementation
 - `services/ingestion_service.py` — Chunked ingestion orchestration
 - `pipeline/ingestion.py` — `StageMetrics` class for pipeline instrumentation
+- `sensor/sensor.py` — single-file, stdlib-only log shipper for other machines; `api/routes/sensors.py` is its server side ([guide](docs/guides/enterprise-deployment.md))
 - `parsers/conformance/` — parser eval: format ledger, raw-vs-parsed invariants, ablation ([guide](docs/guides/parser-conformance.md))
 
 ## Running the App
@@ -72,6 +73,7 @@ frontend/src/
 ./catsyphon status    # Show status
 ./catsyphon logs      # Stream backend logs
 ./catsyphon reset     # Destroy all data and start fresh
+./catsyphon enroll    # Print the one-line command that adds another machine as a sensor
 ```
 
 ### Native Development

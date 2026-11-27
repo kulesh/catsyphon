@@ -1,5 +1,7 @@
 # Edge Sensors on macOS -> Central CatSyphon Collector
 
+> **There is a simpler way.** CatSyphon's own sensor needs one command per machine and no daemon: see [Team Deployment](../guides/enterprise-deployment.md). Use this guide if you want aiobscura specifically, for its local database and terminal UI. For the collector itself, `./catsyphon up` replaces step 1 below, and the API is then at `http://<host>:3000/api`.
+
 **Goal:** run CatSyphon on a central machine (for example a Mac Studio) and ingest logs continuously from multiple macOS edge machines running Claude Code CLI and Codex.
 
 This guide uses:

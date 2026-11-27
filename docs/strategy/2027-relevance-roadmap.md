@@ -114,14 +114,18 @@ Nothing else is credible until current sessions ingest correctly and the suite i
 - [ ] Re-ingest existing data so stored token counts, tool calls and file changes reflect the parser fixes
 - [ ] Pricing: prefer the vendor-computed cost in the log's `cost-state` record; fall back to a maintained data file; surface "unpriced model" in the UI instead of a blank
 - [x] Beads removed; open backlog frozen in the snapshot, superseded by this roadmap
-- [ ] README quick start aligned with `./catsyphon up`
+- [x] Setup docs match the code: README, getting started and team deployment rewritten around `./catsyphon up`. The old guides referenced an installer, endpoints, commands and files that do not exist
 
 **Removes**: about half the open backlog.
 **Gate**: this document's own authoring session ingests with correct project, branch, version, and title.
 
 ### Phase 1: Capture where work happens (Q1 2027)
 
-- [ ] **Hook collector.** A `SessionEnd`/`Stop` hook that posts the transcript to the existing Collector Events API. Works in cloud containers, CI, and laptops with one mechanism and no daemon. Ship as a copy-paste `settings.json` snippet and as a committed-to-repo variant so every session on a repo reports in
+- [x] **Sensors.** One collector, many sensors: `./catsyphon enroll` prints a one-line command; each machine it is run on registers itself, hooks into Claude Code and Codex, and ships raw logs when a turn ends. No daemon. The collector parses, so sensors need no update when a format moves. Sessions are credited to the sensor's user ([guide](../guides/enterprise-deployment.md))
+- [ ] **Authenticate the read API.** Today anyone who can reach the collector can read every session. This blocks any rollout beyond a private network and comes before everything else in this phase
+- [ ] Close the open registration endpoint (`POST /collectors`) or put it behind the enrollment token
+- [ ] A Sensors page in the web UI (the list is API only), and per-sensor filters on the dashboard
+- [ ] Verify the sensor's hooks in an ephemeral cloud session and on Windows; so far it is proven on Linux against a local collector
 - [ ] **Redaction at ingestion** (`catsyphon-7yq` in the [backlog snapshot](../archive/beads-backlog-2026-11.md), promoted). Central collection of transcripts from every machine is not acceptable without secret and PII scrubbing before storage
 - [ ] **Run model.** Group a parent session with its subagents and workflow children into one run. Classify each run as interactive, delegated, or scheduled from `entrypoint`, `turnOrigin`, and `permissionMode`. Extends the existing hierarchy and orphan-policy work
 - [ ] **OTel as the thin lane.** Accept Claude Code OTLP alongside Codex. Store, join to runs by session id, build no dashboards on it
@@ -180,7 +184,7 @@ The February roadmap's Phases 1-3, built on outcomes instead of on the skill run
 | Redis, pub/sub, SSE, WebSockets, read replicas, daemon coordinator, horizontal scaling | `catsyphon-6al.*`, `9qg.*`, `ke3` | No load that needs it; polling per ADR-006 is fine |
 | pgvector, embeddings, RAG explorer, chat UI | `catsyphon-c45.*`, `34q` | The agent with MCP tools is the conversational explorer; Postgres full-text search covers retrieval |
 | More usage and cost dashboards | `catsyphon-a11` to `a14`, most of Epic 8 | Commodity. Freeze what exists |
-| SSO, SCIM, full RBAC, audit log | `catsyphon-43g`, `8sn`, `6m8` | Defer until a second organization asks. API keys plus workspace scoping suffice |
+| SSO, SCIM, full RBAC, audit log | `catsyphon-43g`, `8sn`, `6m8` | Defer until a second organization asks. Basic authentication of the read API is not deferred: see Phase 1 |
 | New first-party parsers | Cursor, Copilot (already tombstoned) | Two agents done deeply beats six done shallowly. Others arrive through the plugin SDK or the collector protocol |
 | Plugin security sandbox | `catsyphon-4rd` | No third-party plugins exist to sandbox |
 

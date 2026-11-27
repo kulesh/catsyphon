@@ -1,384 +1,146 @@
-# Enterprise Deployment Guide
+# Team Deployment: One Collector, Many Sensors
 
-**For teams and organizations deploying CatSyphon with remote collectors (aiobscura, watcher).**
-
-This guide covers setting up CatSyphon as a central analytics server with multiple collectors pushing data from developer workstations.
-
----
-
-## Architecture Overview
+One machine runs CatSyphon and holds all the data: the **collector**. Every machine where people or automation run coding agents sends its session logs there: a **sensor**. The collector parses and analyses everything, per sensor and across all of them.
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                     DEVELOPER WORKSTATIONS                       │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐              │
-│  │ Claude Code │  │   Cursor    │  │    Aider    │              │
-│  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘              │
-│         │                │                │                      │
-│         ▼                ▼                ▼                      │
-│  ┌──────────────────────────────────────────────────────┐       │
-│  │              aiobscura / watcher                      │       │
-│  │   • Local parsing and buffering                       │       │
-│  │   • Incremental sync to server                        │       │
-│  └────────────────────────┬─────────────────────────────┘       │
-└───────────────────────────┼─────────────────────────────────────┘
-                            │
-                            │ HTTPS (Collector Events API)
-                            │ POST /collectors/events
-                            ▼
-┌───────────────────────────────────────────────────────────────────┐
-│                        CATSYPHON SERVER                            │
-│  ┌─────────────────────────────────────────────────────────────┐  │
-│  │                    Collector Events API                      │  │
-│  │   • API key authentication                                   │  │
-│  │   • Workspace isolation                                      │  │
-│  │   • Sequence tracking & deduplication                        │  │
-│  └─────────────────────────────────────────────────────────────┘  │
-│                              │                                     │
-│                              ▼                                     │
-│  ┌─────────────────────────────────────────────────────────────┐  │
-│  │                      PostgreSQL                              │  │
-│  │   organizations → workspaces → conversations → messages      │  │
-│  └─────────────────────────────────────────────────────────────┘  │
-└───────────────────────────────────────────────────────────────────┘
+ laptop          laptop          CI runner        cloud session
+ [sensor]        [sensor]        [sensor]         [sensor]
+     \              |               |                /
+      \             |   raw log files, HTTPS        /
+       +------------+---------------+--------------+
+                           |
+                    [ collector ]
+              parse -> store -> analyse
+            per sensor, per developer, in total
 ```
 
----
+Setup is one command on the collector and one command on each sensor.
 
-## Deployment Options
+## 1. Start the collector
 
-### Option 1: Docker Compose (Recommended for Small Teams)
-
-```yaml
-# docker-compose.prod.yml
-version: '3.8'
-
-services:
-  postgres:
-    image: postgres:15
-    environment:
-      POSTGRES_DB: catsyphon
-      POSTGRES_USER: catsyphon
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    restart: unless-stopped
-
-  backend:
-    build: ./backend
-    environment:
-      DATABASE_URL: postgresql://catsyphon:${POSTGRES_PASSWORD}@postgres:5432/catsyphon
-      OPENAI_API_KEY: ${OPENAI_API_KEY}
-    ports:
-      - "8000:8000"
-    depends_on:
-      - postgres
-    restart: unless-stopped
-
-  frontend:
-    build: ./frontend
-    ports:
-      - "80:80"
-    depends_on:
-      - backend
-    restart: unless-stopped
-
-volumes:
-  postgres_data:
-```
-
-### Option 2: Kubernetes (Recommended for Large Teams)
-
-See `deploy/kubernetes/` for Helm charts and manifests.
-
-### Option 3: Managed Cloud
-
-*Coming soon: CatSyphon Cloud*
-
----
-
-## Server Setup
-
-### 1. Prerequisites
-
-- Linux server (Ubuntu 22.04+ recommended)
-- Docker and Docker Compose
-- Domain name with SSL certificate
-- Firewall allowing ports 80/443
-
-### 2. Install CatSyphon
+On the machine that will hold the data (needs Docker):
 
 ```bash
-# Clone repository
-git clone https://github.com/kulesh/catsyphon.git
-cd catsyphon
-
-# Create production environment
-cp .env.example .env.prod
+git clone https://github.com/kulesh/catsyphon.git && cd catsyphon
+./catsyphon up
 ```
 
-### 3. Configure Environment
+This starts PostgreSQL, the API and the web UI, runs migrations, and creates an organization and a workspace. The UI is at `http://<this-machine>:3000`.
 
-Edit `.env.prod`:
+## 2. Add a sensor
+
+On the collector:
 
 ```bash
-# Required
-POSTGRES_PASSWORD=<strong-random-password>
-SECRET_KEY=<strong-random-key>
-
-# Optional (for AI tagging)
-OPENAI_API_KEY=sk-...
-
-# Production settings
-ENVIRONMENT=production
-LOG_LEVEL=INFO
+./catsyphon enroll
 ```
 
-### 4. Start Services
+It prints an enrollment token and one command. Run that command on each machine to collect from. It looks like this:
 
 ```bash
-docker-compose -f docker-compose.prod.yml up -d
+mkdir -p ~/.catsyphon && curl -fsSL http://collector:3000/api/sensors/sensor.py -o ~/.catsyphon/sensor.py && python3 ~/.catsyphon/sensor.py join http://collector:3000/api --token cs_enroll_...
 ```
 
-### 5. Run Migrations
+If sensors reach the collector under another name (a DNS name, a TLS proxy), pass that URL: `./catsyphon enroll https://catsyphon.example.com/api`.
+
+The command needs only `curl` and Python 3.9 or newer. It does four things:
+
+1. Downloads the sensor, a single Python file, from the collector.
+2. Registers the machine as `<user>@<hostname>` and stores its own API key in `~/.catsyphon/config.json`, readable only by that user.
+3. Hooks the sensor into Claude Code (`Stop` and `SessionEnd` in `~/.claude/settings.json`) and Codex (`notify` in `~/.codex/config.toml`), so it runs when a turn ends. Both files are backed up first. An existing Codex `notify` is left alone.
+4. Ships the session logs already on the machine.
+
+That is the whole installation. There is no daemon and nothing to keep running.
+
+## How a sensor works
+
+When an agent finishes a turn, the hook starts the sensor in the background and returns at once (about 100 ms), so the agent is never delayed. The sensor looks for session logs whose size or modification time changed since it last ran, sends each one whole to the collector, and exits.
+
+The sensor does not parse anything. That is deliberate: agent log formats change often, and with parsing on the collector there is one parser to keep current instead of one per machine. Sending a log again is harmless, and sending one that has grown adds only what is new.
+
+On each sensor:
 
 ```bash
-docker-compose exec backend uv run alembic upgrade head
+python3 ~/.catsyphon/sensor.py status   # what is configured, what is waiting, is the collector reachable
+python3 ~/.catsyphon/sensor.py ship     # ship now
+python3 ~/.catsyphon/sensor.py leave    # remove the hooks and the credentials
 ```
 
-### 6. Configure Reverse Proxy (nginx example)
+For machines where no hook fires (an agent the sensor does not hook, or a build box that only archives logs), schedule `sensor.py ship --quiet` with cron or launchd.
+
+## What the collector shows
+
+| Question | Where |
+|---|---|
+| Which machines are reporting, and when did each last send? | `GET /sensors` |
+| What did one machine do? | `GET /conversations?collector_id=<sensor id>`; every session view accepts the filter |
+| What did one person do, across their machines? | Sessions are credited to the user the sensor runs as; filter by developer in the UI or `developer_id` in the API |
+| What is happening in total? | The dashboard and project pages aggregate every sensor in the workspace |
+
+The web UI does not have a sensors page yet; the per-sensor list is API only.
+
+## Managing sensors
+
+- **Add a machine**: run the join command there. The token works for any number of machines.
+- **Re-join a machine**: run the join command again. It replaces that sensor's key and keeps its history.
+- **Rotate the enrollment token**: `./catsyphon enroll` again. The old token stops working; sensors that already joined are unaffected, because each has its own key.
+- **Remove a machine**: `sensor.py leave` on it. Its sessions stay on the collector.
+
+## Security: read this before a team rollout
+
+What is protected:
+
+- A machine can join only with the enrollment token, which can only be issued from a shell on the collector.
+- Each sensor has its own API key, stored hashed. A sensor can send logs and nothing else.
+
+What is not protected yet:
+
+- **The read API has no authentication.** Anyone who can reach the collector's port can list workspaces and read every session, including source code and anything pasted into a prompt. Until that is fixed, put the collector on a private network or behind a proxy that authenticates users.
+- **Logs are stored as sent.** There is no redaction of secrets or personal data at ingestion.
+- **`POST /collectors` (the older registration endpoint, used by aiobscura) accepts any caller that knows a workspace id.**
+- **Traffic is plain HTTP** unless you put TLS in front. Sensors send API keys and session content, so use HTTPS for anything beyond a trusted network.
+
+All four are tracked in the [roadmap](../strategy/2027-relevance-roadmap.md).
+
+## TLS
+
+Run any TLS-terminating reverse proxy in front of port 3000 and give sensors the HTTPS URL. The API lives under `/api` on the same port as the UI, so one proxy rule covers both:
 
 ```nginx
 server {
     listen 443 ssl;
-    server_name catsyphon.yourcompany.com;
-
-    ssl_certificate /etc/ssl/certs/catsyphon.crt;
+    server_name catsyphon.example.com;
+    ssl_certificate     /etc/ssl/certs/catsyphon.crt;
     ssl_certificate_key /etc/ssl/private/catsyphon.key;
+    client_max_body_size 600m;   # session logs are uploaded whole
 
-    # Frontend
     location / {
-        proxy_pass http://localhost:80;
-    }
-
-    # Backend API
-    location /api/ {
-        proxy_pass http://localhost:8000/;
-    }
-
-    # Collector Events API
-    location /collectors {
-        proxy_pass http://localhost:8000/collectors;
+        proxy_pass http://localhost:3000;
+        proxy_read_timeout 300s;
     }
 }
 ```
 
----
+Then: `./catsyphon enroll https://catsyphon.example.com/api`.
 
-## Workspace Management
-
-### Creating a Workspace
-
-Workspaces provide multi-tenant isolation. Each team or project gets its own workspace.
+## Operating the collector
 
 ```bash
-# Via API (admin credentials required)
-curl -X POST https://catsyphon.yourcompany.com/api/workspaces \
-  -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Engineering Team",
-    "slug": "engineering"
-  }'
+./catsyphon status    # containers and URL
+./catsyphon logs      # backend logs
+./catsyphon down      # stop; data is kept
+./catsyphon reset     # delete all data
 ```
 
-### Registering a Collector
-
-Each developer workstation needs a registered collector:
+Back up the database:
 
 ```bash
-curl -X POST https://catsyphon.yourcompany.com/collectors \
-  -H "Content-Type: application/json" \
-  -d '{
-    "collector_type": "aiobscura",
-    "collector_version": "1.0.0",
-    "hostname": "dev-laptop.local",
-    "workspace_id": "<workspace-uuid>"
-  }'
-
-# Response includes API key (save it securely!)
-# {
-#   "collector_id": "...",
-#   "api_key": "cs_live_xxxxxxxxxxxx",
-#   "api_key_prefix": "cs_live_xxxx"
-# }
+docker compose exec -T postgres pg_dump -U catsyphon catsyphon > catsyphon-$(date +%Y%m%d).sql
 ```
 
----
+AI tagging is optional. Set `LLM_PROVIDER`, `LLM_MODEL` and the provider's API key in `.env` before `./catsyphon up`; see `.env.example`.
 
-## Collector Setup (Developer Workstations)
+## Other ways to send data
 
-### aiobscura Setup
-
-```bash
-# Install aiobscura
-pip install aiobscura
-
-# Configure CatSyphon export
-aiobscura config set catsyphon.server_url https://catsyphon.yourcompany.com
-aiobscura config set catsyphon.api_key cs_live_xxxxxxxxxxxx
-aiobscura config set catsyphon.enabled true
-
-# Start syncing
-aiobscura sync start
-```
-
-### CatSyphon Watcher Setup
-
-```bash
-# Configure watcher to use remote server
-export CATSYPHON_SERVER_URL=https://catsyphon.yourcompany.com
-export CATSYPHON_API_KEY=cs_live_xxxxxxxxxxxx
-
-# Start watcher
-catsyphon watch ~/.claude/projects/
-```
-
----
-
-## Security Considerations
-
-### Network Security
-
-- Use HTTPS for all collector communications
-- Restrict collector API to VPN or internal network if possible
-- Use firewall rules to limit source IPs
-
-### API Key Management
-
-- Each developer gets their own API key
-- Keys are hashed (SHA-256) before storage
-- Rotate keys periodically
-- Revoke keys when employees leave
-
-### Data Privacy
-
-- Conversation content is stored in PostgreSQL
-- Consider data retention policies
-- Workspace isolation prevents cross-team access
-- Audit logs track all ingestion activity
-
-### Compliance
-
-- All data stays within your infrastructure
-- No data sent to third parties (except optional OpenAI tagging)
-- GDPR: Implement data deletion workflows as needed
-
----
-
-## Monitoring
-
-### Health Checks
-
-```bash
-# API health
-curl https://catsyphon.yourcompany.com/health
-
-# Database connectivity
-curl https://catsyphon.yourcompany.com/ready
-```
-
-### Metrics to Watch
-
-- Collector heartbeats (stale collectors indicate issues)
-- Ingestion job success/failure rates
-- Database size growth
-- API response times
-
-### Log Files
-
-```
-/var/log/catsyphon/
-├── application.log      # General application logs
-├── error.log           # Errors and warnings
-├── api-access.log      # API request logs
-└── collector-events.log # Collector activity
-```
-
----
-
-## Backup and Recovery
-
-### Database Backup
-
-```bash
-# Daily backup script
-docker-compose exec postgres pg_dump -U catsyphon catsyphon > backup_$(date +%Y%m%d).sql
-
-# Restore
-cat backup_20250101.sql | docker-compose exec -T postgres psql -U catsyphon catsyphon
-```
-
-### Disaster Recovery
-
-1. Restore PostgreSQL from backup
-2. Run migrations: `uv run alembic upgrade head`
-3. Collectors will automatically resync from last sequence
-
----
-
-## Scaling
-
-### Horizontal Scaling (Multiple Backend Instances)
-
-- Backend is stateless; run multiple instances behind load balancer
-- Database is the bottleneck; use connection pooling (PgBouncer)
-- Consider read replicas for dashboard queries
-
-### Performance Tuning
-
-```bash
-# PostgreSQL tuning for ingestion workload
-shared_buffers = 256MB
-work_mem = 64MB
-effective_cache_size = 1GB
-max_connections = 200
-```
-
----
-
-## Troubleshooting
-
-### Collector Not Connecting
-
-1. Verify API key is correct
-2. Check network connectivity: `curl https://catsyphon.yourcompany.com/health`
-3. Check collector logs for errors
-4. Verify workspace_id matches
-
-### Events Not Appearing
-
-1. Check ingestion job status in Web UI
-2. Look for sequence gaps (409 errors in collector logs)
-3. Verify collector is active: `GET /collectors/{id}`
-
-### High Memory Usage
-
-1. Check for large sessions (>10k messages)
-2. Enable incremental parsing for watch daemons
-3. Consider batching collector events (50 max per request)
-
----
-
-## Next Steps
-
-- [Collector Protocol Reference](../collectors/protocol.md) - Full API specification
-- [Collector SDK](../collectors/sdk.md) - Build custom collectors
-- [API Reference](../reference/api-reference.md) - REST API documentation
-
----
-
-## Support
-
-- **Issues**: https://github.com/kulesh/catsyphon/issues
-- **Enterprise Support**: enterprise@catsyphon.dev
+- **[aiobscura](../collectors/edge-sensors-macos.md)** parses on the developer's machine, keeps a local database and terminal UI, and forwards events. Choose it when developers want their own local view. It needs more setup, and its parser has to be kept current separately.
+- **[Collector protocol](../collectors/protocol.md)** and **[SDK](../collectors/sdk.md)** for writing your own client.
