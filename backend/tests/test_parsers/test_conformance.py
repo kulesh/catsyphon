@@ -28,7 +28,6 @@ CORPUS = sorted(FIXTURES.rglob("*.jsonl"))
 CORPUS_IDS = [str(path.relative_to(FIXTURES)) for path in CORPUS]
 
 TOKENS = "usage.input_tokens usage.output_tokens usage.cache_read_input_tokens"
-METADATA = "agent_version working_directory git_branch"
 
 # Invariants the parser is known to violate, per fixture ("*" for all).
 # Each is a bug or a fixture defect with a reason. The xfail is strict, so
@@ -42,18 +41,6 @@ KNOWN_FAILURES: dict[tuple[str, str], str] = {
         )
         for name in TOKENS.split()
     },
-    **{
-        ("claude-code-2.1.332.jsonl", name): (
-            "parse_metadata reads cwd, branch and version from the first "
-            "record with a sessionId. That is now a queue-operation record, "
-            "which has none of them."
-        )
-        for name in METADATA.split()
-    },
-    ("claude-code-2.1.332.jsonl", "no_unknown_record_types"): (
-        "Record kinds added since 2.0.x (ai-title, attachment, cost-state, "
-        "last-prompt, mode, tools-used, atis-latch) are warned about and dropped."
-    ),
     **{
         (fixture, "no_unknown_record_types"): (
             "Hand-written fixture uses a 'tool-result' record kind that "

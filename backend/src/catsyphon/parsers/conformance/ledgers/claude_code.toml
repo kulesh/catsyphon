@@ -46,6 +46,8 @@
 "assistant:message.usage.cache_creation_input_tokens" = "message.token_usage"
 "assistant:message.usage.cache_read_input_tokens" = "message.token_usage"
 "assistant:thinkingMetadata.**" = "message.thinking_metadata level and disabled"
+"assistant:effort" = "message.thinking_metadata.effort"
+"assistant:thinkingDurationMs" = "message.thinking_metadata.duration_ms"
 
 # Non-conversational records the parser turns into context
 "queue-operation:operation" = "context message"
@@ -58,9 +60,6 @@
 
 [ignored]
 "*:message.content[tool_use].input" = "empty tool input; nothing to read"
-"ai-title:aiTitle" = "generated session title; not parsed yet"
-"assistant:effort" = "reasoning effort for the turn; not parsed yet"
-"assistant:thinkingDurationMs" = "measured thinking time; not parsed yet"
 # Envelope
 "*:uuid" = "record id; nothing is keyed on it. Kept in raw_data"
 "*:parentUuid" = "thread link; order comes from timestamps. Kept in raw_data"
@@ -124,7 +123,7 @@
 "atis-latch:**" = "harness internals"
 "tools-used:**" = "tool names used so far; derivable from tool calls"
 "mode:**" = "session mode marker"
-"ai-title:**" = "bookkeeping on the title record"
+"ai-title:**" = "generated session title, rewritten through the session. Not parsed: it needs a conversation title field carried through MessageChunk and ingestion"
 "queue-operation:**" = "bookkeeping on the queue record"
 "system/stop_hook_summary:hookCount" = "hook run summary"
 "system/stop_hook_summary:hookInfos[].*" = "hook run summary"

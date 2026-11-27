@@ -2,6 +2,7 @@
 Tests for Claude Code conversation log parser.
 """
 
+import json
 from pathlib import Path
 
 import pytest
@@ -680,3 +681,110 @@ class TestMetadataExtraction:
         assert len(result.compaction_events) == 1
         assert result.compaction_events[0]["trigger"] == "auto"
         assert result.compaction_events[0]["pre_tokens"] == 50000
+
+
+class TestCurrentLogShape:
+    """Shapes introduced after 2.0.x, as seen in Claude Code 2.1.332."""
+
+    ENVELOPE = {
+        "sessionId": "7c1f2c1e-0d6f-4b6e-9a53-2f4a4a9d1e10",
+        "version": "2.1.332",
+        "cwd": "/repo",
+        "gitBranch": "feature/x",
+        "isSidechain": False,
+    }
+
+    def _write(self, tmp_path: Path, records: list[dict]) -> Path:
+        log = tmp_path / "7c1f2c1e-0d6f-4b6e-9a53-2f4a4a9d1e10.jsonl"
+        log.write_text("\n".join(json.dumps(record) for record in records) + "\n")
+        return log
+
+    def _user(self) -> dict:
+        return {
+            **self.ENVELOPE,
+            "type": "user",
+            "uuid": "u-1",
+            "timestamp": "2026-11-27T18:22:37.244Z",
+            "message": {"role": "user", "content": "hello"},
+        }
+
+    def test_metadata_survives_a_leading_bookkeeping_record(
+        self, tmp_path: Path
+    ) -> None:
+        """A session can open with a record that has a sessionId and nothing else."""
+        log = self._write(
+            tmp_path,
+            [
+                {
+                    "type": "queue-operation",
+                    "operation": "enqueue",
+                    "timestamp": "2026-11-27T18:22:37.116Z",
+                    "sessionId": self.ENVELOPE["sessionId"],
+                    "content": "hello",
+                },
+                self._user(),
+            ],
+        )
+
+        meta = ClaudeCodeParser().parse_metadata(log)
+
+        assert meta.agent_version == "2.1.332"
+        assert meta.working_directory == "/repo"
+        assert meta.git_branch == "feature/x"
+
+    def test_bookkeeping_records_yield_no_message_and_no_warning(
+        self, tmp_path: Path
+    ) -> None:
+        session = {"sessionId": self.ENVELOPE["sessionId"]}
+        log = self._write(
+            tmp_path,
+            [
+                self._user(),
+                {"type": "ai-title", "aiTitle": "Say hello", **session},
+                {"type": "last-prompt", "lastPrompt": "hello", **session},
+                {"type": "tools-used", "tools": ["Bash"], **session},
+                {"type": "mode", "mode": "default", **session},
+                {"type": "cost-state", "totalCostUSD": 0.01, **session},
+                {
+                    **self.ENVELOPE,
+                    "type": "attachment",
+                    "uuid": "a-1",
+                    "timestamp": "2026-11-27T18:22:37.242Z",
+                    "attachment": {"type": "date", "date": "2026-11-27"},
+                },
+            ],
+        )
+        parser = ClaudeCodeParser()
+
+        conversation = parser.parse(log)
+
+        assert [message.content for message in conversation.messages] == ["hello"]
+        assert parser.get_collected_issues() == []
+
+    def test_effort_and_thinking_duration_are_kept(self, tmp_path: Path) -> None:
+        log = self._write(
+            tmp_path,
+            [
+                self._user(),
+                {
+                    **self.ENVELOPE,
+                    "type": "assistant",
+                    "uuid": "a-1",
+                    "timestamp": "2026-11-27T18:22:38.572Z",
+                    "effort": "medium",
+                    "thinkingDurationMs": 678,
+                    "message": {
+                        "role": "assistant",
+                        "model": "claude-fable-5-2",
+                        "content": [{"type": "text", "text": "hi"}],
+                    },
+                },
+            ],
+        )
+
+        conversation = ClaudeCodeParser().parse(log)
+
+        assert conversation.messages[1].thinking_metadata == {
+            "effort": "medium",
+            "duration_ms": 678,
+        }

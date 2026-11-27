@@ -94,6 +94,24 @@ class ClaudeCodeParser:
       * These files are parsed as main conversations with agent messages mixed in
     """
 
+    # Lines parse_metadata may read. Session fields sit on the first
+    # conversational record, which follows at most a few bookkeeping ones.
+    _METADATA_SCAN_LINES = 25
+
+    # Record kinds that carry no conversation and produce no message. Each
+    # is accounted for, with the reason, in conformance/ledgers/claude_code.toml.
+    _BOOKKEEPING_RECORD_TYPES = frozenset(
+        {
+            "ai-title",
+            "attachment",  # context injected by the harness
+            "atis-latch",
+            "cost-state",
+            "last-prompt",
+            "mode",
+            "tools-used",
+        }
+    )
+
     def __init__(self) -> None:
         """Initialize Claude Code parser."""
         self._metadata = ParserMetadata(
@@ -302,29 +320,28 @@ class ClaudeCodeParser:
     def parse_metadata(self, file_path: Path) -> ConversationMetadata:
         """Extract session-level metadata from the first few lines.
 
-        Reads ≤10 JSONL lines. Never materializes the full file.
+        Reads a bounded number of JSONL lines. Never materializes the file.
+
+        Each field comes from the first record that carries it. No single
+        record is guaranteed to carry them all: a session can open with
+        bookkeeping records (``queue-operation``, ``ai-title``) that have a
+        ``sessionId`` and nothing else.
         """
-        raw_lines, _, _, _ = self._parse_lines_limited(file_path, 0, 0, 10)
+        raw_lines, _, _, _ = self._parse_lines_limited(
+            file_path, 0, 0, self._METADATA_SCAN_LINES
+        )
 
-        session_id = None
-        agent_version = None
-        git_branch = None
-        cwd = None
-        is_sidechain = False
-        agent_id = None
-        slug = None
+        def first(key: str) -> Any:
+            return next((msg[key] for msg in raw_lines if msg.get(key)), None)
+
+        session_id = first("sessionId")
+        agent_version = first("version")
+        git_branch = first("gitBranch")
+        cwd = first("cwd")
+        agent_id = first("agentId")
+        slug = first("slug")
+        is_sidechain = bool(first("isSidechain"))
         start_time = None
-
-        for msg in raw_lines:
-            if "sessionId" in msg:
-                session_id = msg.get("sessionId")
-                agent_version = msg.get("version")
-                git_branch = msg.get("gitBranch")
-                cwd = msg.get("cwd")
-                is_sidechain = msg.get("isSidechain", False)
-                agent_id = msg.get("agentId")
-                slug = msg.get("slug")
-                break
 
         # Fallback: extract session_id from filename
         if not session_id:
@@ -936,13 +953,19 @@ class ClaudeCodeParser:
         thinking_metadata = None
         if role == "assistant":
             thinking_content = extract_thinking_content(content)
-            # Extract thinking metadata (level, disabled, triggers)
+            # Thinking settings and cost for this turn. Older logs carry a
+            # thinkingMetadata object; newer ones put effort and the measured
+            # duration on the record itself.
             raw_thinking_meta = msg_data.get("thinkingMetadata")
+            collected: dict[str, Any] = {}
             if raw_thinking_meta:
-                thinking_metadata = {
-                    "level": raw_thinking_meta.get("level"),  # "high", "normal", "low"
-                    "disabled": raw_thinking_meta.get("disabled", False),
-                }
+                collected["level"] = raw_thinking_meta.get("level")
+                collected["disabled"] = raw_thinking_meta.get("disabled", False)
+            if msg_data.get("effort"):
+                collected["effort"] = msg_data["effort"]
+            if msg_data.get("thinkingDurationMs") is not None:
+                collected["duration_ms"] = msg_data["thinkingDurationMs"]
+            thinking_metadata = collected or None
 
         # Extract model info and stop_reason (assistant messages only)
         model = message.get("model")
@@ -1017,6 +1040,9 @@ class ClaudeCodeParser:
         """
         msg_type = msg_data.get("type")
         subtype = msg_data.get("subtype")
+
+        if msg_type in self._BOOKKEEPING_RECORD_TYPES:
+            return None
 
         # Extract timestamp with fallbacks
         timestamp_str = msg_data.get("timestamp") or self._fallback_timestamp(msg_data)
