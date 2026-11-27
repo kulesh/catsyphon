@@ -6,7 +6,6 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from catsyphon.models.db import ArtifactHistory, ArtifactSnapshot

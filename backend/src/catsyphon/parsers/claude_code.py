@@ -532,8 +532,8 @@ class ClaudeCodeParser:
 
         meta = self.parse_metadata(file_path)
         all_messages: list[ParsedMessage] = []
-        all_summaries: list[dict] = []
-        all_compaction: list[dict] = []
+        all_summaries: list[dict[str, Any]] = []
+        all_compaction: list[dict[str, Any]] = []
         offset = 0
 
         while True:
@@ -1183,11 +1183,11 @@ class ClaudeCodeParser:
             if isinstance(snapshot, dict):
                 snapshot_ts = snapshot.get("timestamp")
                 if snapshot_ts:
-                    return snapshot_ts
+                    return str(snapshot_ts)
                 backups = snapshot.get("trackedFileBackups", {})
                 if isinstance(backups, dict):
                     backup_times = [
-                        entry.get("backupTime")
+                        str(entry["backupTime"])
                         for entry in backups.values()
                         if isinstance(entry, dict) and entry.get("backupTime")
                     ]
@@ -1493,7 +1493,7 @@ class ClaudeCodeParser:
 
     def _extract_metadata_records(
         self, raw_messages: list[dict[str, Any]]
-    ) -> tuple[list[dict], list[dict]]:
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """
         Extract summary and compaction metadata records from raw messages.
 

@@ -88,7 +88,6 @@ class WatchConfigurationRepository(BaseRepository[WatchConfiguration]):
         Returns:
             Updated configuration or None
         """
-        from datetime import datetime
 
         return self.update(id, is_active=True, last_started_at=datetime.now(timezone.utc))
 
@@ -102,7 +101,6 @@ class WatchConfigurationRepository(BaseRepository[WatchConfiguration]):
         Returns:
             Updated configuration or None
         """
-        from datetime import datetime
 
         return self.update(id, is_active=False, last_stopped_at=datetime.now(timezone.utc))
 

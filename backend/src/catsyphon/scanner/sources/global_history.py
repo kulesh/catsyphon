@@ -45,11 +45,9 @@ def _scan_history_file(
 
     # Determine resume offset from previous body
     last_offset = 0
-    prev_total = 0
     prev_latest: list[dict] = []
     if existing and existing.body:
         last_offset = existing.body.get("last_offset", 0)
-        prev_total = existing.body.get("total_entries", 0)
         prev_latest = existing.body.get("latest_entries", [])
 
     # Read all lines (needed for hashing), then process incrementally

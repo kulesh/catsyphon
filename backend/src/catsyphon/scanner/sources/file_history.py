@@ -10,7 +10,6 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from catsyphon.scanner.change_detection import (
-    detect_change,
     hash_content,
     mtime_to_datetime,
     stat_file,

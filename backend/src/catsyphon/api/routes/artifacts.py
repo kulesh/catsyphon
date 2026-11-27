@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import logging
 from datetime import timedelta
-from typing import Any, Optional
-from uuid import UUID
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -107,7 +106,7 @@ def get_settings_impact(
                 Conversation.workspace_id == workspace_id,
                 Conversation.start_time >= start,
                 Conversation.start_time < end,
-                Conversation.success == True,
+                Conversation.success.is_(True),
             ).scalar() or 0
             rate = round(success_q / count * 100, 1) if count > 0 else None
 

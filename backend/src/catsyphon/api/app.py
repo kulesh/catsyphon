@@ -34,8 +34,8 @@ from catsyphon.api.routes import (
 from catsyphon.config import settings
 from catsyphon.daemon_manager import DaemonManager
 from catsyphon.logging_config import setup_logging
-from catsyphon.startup import run_all_startup_checks
 from catsyphon.scanner import start_scanner, stop_scanner
+from catsyphon.startup import run_all_startup_checks
 from catsyphon.tagging import start_worker as start_tagging_worker
 from catsyphon.tagging import stop_worker as stop_tagging_worker
 

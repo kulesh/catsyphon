@@ -14,11 +14,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from catsyphon.models.parsed import ConversationMetadata
 from catsyphon.parsers.incremental import ChunkedParser, MessageChunk
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -459,7 +456,6 @@ class TestAppendSimulation:
         chunk1 = parser.parse_messages(log_file, offset=0, limit=500)
         assert chunk1.is_last is True
         first_offset = chunk1.next_offset
-        first_count = len(chunk1.messages)
 
         # Append more data
         with log_file.open("a") as f:

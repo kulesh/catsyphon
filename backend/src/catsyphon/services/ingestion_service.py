@@ -31,7 +31,7 @@ from catsyphon.db.repositories.collector_session import (
     FileTouch,
 )
 from catsyphon.db.repositories.raw_log import RawLogRepository
-from catsyphon.models.db import IngestionJob
+from catsyphon.models.db import Conversation, IngestionJob
 from catsyphon.parsers.registry import ParserRegistry
 
 if TYPE_CHECKING:

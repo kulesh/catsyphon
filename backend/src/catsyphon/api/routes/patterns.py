@@ -97,6 +97,7 @@ def get_agent_patterns(
 ) -> dict[str, Any]:
     """Agent delegation pattern analysis from metadata + conversation outcomes."""
     from collections import Counter
+
     from catsyphon.models.db import ArtifactSnapshot, Conversation
 
     workspace_id = auth.workspace_id

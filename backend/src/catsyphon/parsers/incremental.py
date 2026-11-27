@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import List, Optional, Protocol, runtime_checkable
+from typing import Any, List, Optional, Protocol, runtime_checkable
 
 from catsyphon.models.parsed import ConversationMetadata, ParsedMessage
 
@@ -146,8 +146,8 @@ class MessageChunk:
     is_last: bool
     partial_hash: str
     file_size: int
-    summaries: list[dict] = field(default_factory=list)
-    compaction_events: list[dict] = field(default_factory=list)
+    summaries: list[dict[str, Any]] = field(default_factory=list)
+    compaction_events: list[dict[str, Any]] = field(default_factory=list)
 
 
 @runtime_checkable

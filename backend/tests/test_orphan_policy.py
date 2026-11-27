@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone, timedelta
-from unittest.mock import patch
+from datetime import datetime, timedelta, timezone
 
 from catsyphon.pipeline.orphan_policy import (
     KEY_FIRST_ORPHANED_AT,

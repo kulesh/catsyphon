@@ -7,9 +7,7 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-import pytest
-
-from catsyphon.models.db import ArtifactHistory, ArtifactSnapshot
+from catsyphon.models.db import ArtifactSnapshot
 from catsyphon.scanner.change_detection import (
     FileState,
     detect_change,
@@ -18,7 +16,6 @@ from catsyphon.scanner.change_detection import (
     stat_file,
 )
 from catsyphon.scanner.repository import ArtifactRepository
-
 
 # ── Change Detection Tests ──────────────────────────────────────────
 

@@ -13,9 +13,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from catsyphon.db.repositories.conversation import ConversationRepository
-from catsyphon.models.db import Conversation, Epoch, Message
+from catsyphon.models.db import Conversation
 from catsyphon.pipeline.ingestion import link_orphaned_agents
-
 
 # ---------------------------------------------------------------------------
 # Helpers
