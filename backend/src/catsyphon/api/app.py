@@ -26,6 +26,7 @@ from catsyphon.api.routes import (
     projects,
     recaps,
     recommendations,
+    sensors,
     setup,
     stats,
     upload,
@@ -93,11 +94,23 @@ async def lifespan(app: FastAPI):
 
         import requests
 
+        # Auto-bootstrap the organization and workspace. This needs only the
+        # database, so it does not wait for the HTTP server.
+        if settings.auto_setup:
+            try:
+                from catsyphon.bootstrap import auto_bootstrap
+
+                auto_bootstrap()
+            except Exception as e:
+                logger.error(f"Auto-bootstrap failed: {e}", exc_info=True)
+
         # Poll health endpoint until server is ready
         max_attempts = 30  # 30 * 0.5s = 15s max wait
         for attempt in range(max_attempts):
             try:
-                response = requests.get("http://localhost:8000/health", timeout=1)
+                response = requests.get(
+                    f"http://localhost:{settings.api_port}/health", timeout=1
+                )
                 if response.ok:
                     logger.info("Server ready, loading watch configurations...")
                     break
@@ -107,15 +120,6 @@ async def lifespan(app: FastAPI):
         else:
             logger.error("Server not ready after 15s, skipping config loading")
             return
-
-        # Auto-bootstrap org, workspace, and watch configs if configured
-        if settings.auto_setup:
-            try:
-                from catsyphon.bootstrap import auto_bootstrap
-
-                auto_bootstrap()
-            except Exception as e:
-                logger.error(f"Auto-bootstrap failed: {e}", exc_info=True)
 
         # Load configs (with retry in fetch_builtin_credentials for robustness)
         try:
@@ -224,6 +228,7 @@ async def ready() -> dict:
 
 
 app.include_router(collectors.router)  # /collectors/* endpoints
+app.include_router(sensors.router)  # /sensors/* endpoints
 app.include_router(benchmarks.router)  # /benchmarks/* endpoints
 app.include_router(
     conversations.router, prefix="/conversations", tags=["conversations"]
