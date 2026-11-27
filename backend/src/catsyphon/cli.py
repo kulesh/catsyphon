@@ -5,6 +5,10 @@ Minimal CLI providing essential commands for automation and server management.
 For interactive features, use the web UI.
 """
 
+import logging
+from pathlib import Path
+from typing import Any, Optional
+
 import typer
 from rich.console import Console
 
@@ -284,3 +288,102 @@ def serve(
 
 if __name__ == "__main__":
     app()
+
+
+@app.command(name="parse-eval")
+def parse_eval(
+    paths: list[Path] = typer.Argument(
+        ..., help="Claude Code log files, or directories to search for *.jsonl"
+    ),
+    skeleton: Optional[Path] = typer.Option(
+        None,
+        help="Write a scrubbed, structure-only copy of a single log here, "
+        "for use as a test fixture",
+    ),
+) -> None:
+    """
+    Measure how faithfully the Claude Code parser reads real logs.
+
+    Reports, per CLI version, the paths the format ledger has never
+    classified (drift) and the facts where parser and raw log disagree.
+    The output contains field names and counts, never log content, so it
+    is safe to paste into an issue. Exits 1 if anything does not conform.
+    """
+    from collections import Counter, defaultdict
+
+    from rich.table import Table
+
+    from catsyphon.parsers.conformance import evaluate_claude_code
+    from catsyphon.parsers.conformance.skeleton import skeletonize
+
+    setup_logging(context="cli")
+    logging.getLogger("catsyphon.parsers").setLevel(logging.ERROR)
+
+    files = sorted(
+        {
+            file
+            for path in paths
+            for file in (path.rglob("*.jsonl") if path.is_dir() else [path])
+        }
+    )
+    if not files:
+        console.print("[red]No .jsonl files found[/red]")
+        raise typer.Exit(1)
+
+    if skeleton is not None:
+        if len(files) != 1:
+            console.print("[red]--skeleton needs exactly one log file[/red]")
+            raise typer.Exit(1)
+        count = skeletonize(files[0], skeleton)
+        console.print(f"Wrote {count} scrubbed records to {skeleton}")
+
+    by_version: dict[str, list[Any]] = defaultdict(list)
+    unaccounted: Counter[str] = Counter()
+    failed: Counter[str] = Counter()
+    errors: Counter[str] = Counter()
+    for file in files:
+        report = evaluate_claude_code(file)
+        by_version[report.agent_version or "unknown"].append(report)
+        unaccounted.update(report.unaccounted)
+        failed.update(result.name for result in report.failed_invariants)
+        if report.error:
+            errors[report.error] += 1
+
+    table = Table(title="Claude Code parser conformance")
+    for column in ("CLI version", "Logs", "Conform", "Ledger coverage", "Drift paths"):
+        table.add_column(column, justify="right")
+    for version in sorted(by_version):
+        reports = by_version[version]
+        drift = {path for report in reports for path in report.unaccounted}
+        coverage = sum(report.coverage for report in reports) / len(reports)
+        table.add_row(
+            version,
+            str(len(reports)),
+            str(sum(report.conforms for report in reports)),
+            f"{coverage:.1%}",
+            str(len(drift)),
+        )
+    console.print(table)
+
+    if failed:
+        console.print(
+            "\n[bold]Parser disagrees with the raw log[/bold] (logs affected)"
+        )
+        for name, count in failed.most_common():
+            console.print(f"  {count:>5}  {name}")
+    if errors:
+        console.print("\n[bold]Parser crashed[/bold] (logs affected)")
+        for error, count in errors.most_common():
+            console.print(f"  {count:>5}  {error}", markup=False)
+    if unaccounted:
+        console.print(
+            "\n[bold]Paths not in the ledger[/bold] "
+            "(add each to [consumed] or [ignored] in "
+            "parsers/conformance/ledgers/claude_code.toml)"
+        )
+        for path, count in sorted(unaccounted.items()):
+            print(f'"{path}" = ""  # seen {count}x')
+
+    if failed or errors or unaccounted:
+        raise typer.Exit(1)
+    console.print("\n[green]All logs conform.[/green]")
