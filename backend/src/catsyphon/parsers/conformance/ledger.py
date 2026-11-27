@@ -14,7 +14,9 @@ why. A path matching neither is *unaccounted*: the format moved and nobody
 has decided anything yet. That is the definition of drift.
 
 Patterns: the kind before the colon may be ``*``. In the path, ``*`` matches
-within one segment and a trailing ``**`` matches any remainder.
+within one segment and a trailing ``**`` matches any remainder. ``{a,b}``
+matches either alternative; use it when two paths are redundant, so that
+the parser needs one of them but not both.
 """
 
 from __future__ import annotations
@@ -44,6 +46,11 @@ def _compile(pattern: str) -> re.Pattern[str]:
         elif pattern[i] == "*":
             out.append(r"[^.:]*")
             i += 1
+        elif pattern[i] == "{" and "}" in pattern[i:]:
+            end = pattern.index("}", i)
+            options = pattern[i + 1 : end].split(",")
+            out.append("(?:" + "|".join(re.escape(o) for o in options) + ")")
+            i = end + 1
         else:
             out.append(re.escape(pattern[i]))
             i += 1

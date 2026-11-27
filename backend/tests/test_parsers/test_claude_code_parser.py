@@ -301,8 +301,8 @@ class TestHierarchicalConversations:
         # Agent conversation should use agentId as session_id
         assert result.session_id == "test-agent-001"
         assert result.conversation_type == "agent"
-        # Tool-result messages are merged into tool calls, so 6 raw lines = 5 messages
-        assert len(result.messages) == 5
+        # The record carrying a tool result is a user message in its own right
+        assert len(result.messages) == 6
 
     def test_parse_agent_extracts_parent_session_id(self):
         """Test that agent conversations extract parent_session_id from sessionId field."""
@@ -788,3 +788,98 @@ class TestCurrentLogShape:
             "effort": "medium",
             "duration_ms": 678,
         }
+
+    def _assistant(self, uuid: str, block: dict, **extra: object) -> dict:
+        return {
+            **self.ENVELOPE,
+            "type": "assistant",
+            "uuid": uuid,
+            "timestamp": "2026-11-27T18:22:38.572Z",
+            "message": {
+                "id": "msg_01",
+                "role": "assistant",
+                "model": "claude-fable-5-2",
+                "content": [block],
+                "usage": {"input_tokens": 10, "output_tokens": 300},
+            },
+            **extra,
+        }
+
+    def _tool_result(self, tool_use_id: str) -> dict:
+        return {
+            **self.ENVELOPE,
+            "type": "user",
+            "uuid": f"result-{tool_use_id}",
+            "timestamp": "2026-11-27T18:22:40.000Z",
+            "message": {
+                "role": "user",
+                "content": [
+                    {"type": "tool_result", "tool_use_id": tool_use_id, "content": "ok"}
+                ],
+            },
+        }
+
+    @pytest.mark.parametrize("indexed", [True, False], ids=["2.1.x", "2.0.x"])
+    def test_usage_is_counted_once_per_api_message(
+        self, tmp_path: Path, indexed: bool
+    ) -> None:
+        """One API message is written as one record per content block, and
+        each record repeats the message's usage."""
+        blocks = [
+            {"type": "thinking", "thinking": "hm"},
+            {"type": "text", "text": "hi"},
+            {"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {}},
+        ]
+        log = self._write(
+            tmp_path,
+            [self._user()]
+            + [
+                self._assistant(
+                    f"a-{index}", block, **({"apiBlockIndex": index} if indexed else {})
+                )
+                for index, block in enumerate(blocks)
+            ],
+        )
+
+        conversation = ClaudeCodeParser().parse(log)
+
+        reported = [m.token_usage for m in conversation.messages if m.token_usage]
+        assert len(reported) == 1
+        assert reported[0]["output_tokens"] == 300
+
+    def test_later_block_does_not_report_usage_when_parsed_alone(
+        self, tmp_path: Path
+    ) -> None:
+        """A chunk or an append can begin in the middle of an API message."""
+        log = self._write(
+            tmp_path,
+            [self._assistant("a-1", {"type": "text", "text": "hi"}, apiBlockIndex=1)],
+        )
+
+        chunk = ClaudeCodeParser().parse_messages(log)
+
+        assert chunk.messages[0].token_usage is None
+
+    def test_tool_result_beyond_the_chunk_is_still_paired(self, tmp_path: Path) -> None:
+        call = {"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {}}
+        log = self._write(
+            tmp_path,
+            [self._user(), self._assistant("a-0", call), self._tool_result("toolu_1")],
+        )
+        parser = ClaudeCodeParser()
+
+        first = parser.parse_messages(log, offset=0, limit=2)
+
+        assert not first.is_last
+        assert first.messages[1].tool_calls[0].result == "ok"
+        # The cursor did not move past the record that held the result.
+        second = parser.parse_messages(log, offset=first.next_offset, limit=2)
+        assert len(second.messages) == 1
+
+    def test_unanswered_tool_call_has_no_result(self, tmp_path: Path) -> None:
+        call = {"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {}}
+        log = self._write(tmp_path, [self._user(), self._assistant("a-0", call)])
+
+        conversation = ClaudeCodeParser().parse(log)
+
+        assert conversation.messages[1].tool_calls[0].result is None

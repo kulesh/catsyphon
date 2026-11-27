@@ -1238,10 +1238,14 @@ async def get_project_costs(
     workspace_id = auth.workspace_id
 
     # Validate project belongs to workspace
-    project = session.query(Project).filter(
-        Project.id == project_id,
-        Project.workspace_id == workspace_id,
-    ).first()
+    project = (
+        session.query(Project)
+        .filter(
+            Project.id == project_id,
+            Project.workspace_id == workspace_id,
+        )
+        .first()
+    )
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
@@ -1278,32 +1282,30 @@ async def get_project_costs(
         total_files_changed = result[1] or 0
 
         # Aggregate tokens per model per day using PostgreSQL JSONB
-        token_query = text("""
+        token_query = text(
+            """
             SELECT
                 m.extra_data->>'model' as model,
                 date_trunc('day', m.timestamp)::date as day,
                 SUM(COALESCE((m.extra_data->'token_usage'->>'input_tokens')::bigint, 0)) as input_tokens,
                 SUM(COALESCE((m.extra_data->'token_usage'->>'output_tokens')::bigint, 0)) as output_tokens,
-                SUM(COALESCE((m.extra_data->'token_usage'->>'cache_read_input_tokens')::bigint, 0)) as cache_read
+                SUM(COALESCE((m.extra_data->'token_usage'->>'cache_read_tokens')::bigint, 0)) as cache_read
             FROM messages m
             JOIN conversations c ON m.conversation_id = c.id
             WHERE c.project_id = :project_id
               AND c.workspace_id = :ws_id
               AND m.extra_data->>'model' IS NOT NULL
               AND m.extra_data->'token_usage' IS NOT NULL
-        """)
+        """
+        )
         params: dict[str, Any] = {
             "project_id": str(project_id),
             "ws_id": str(workspace_id),
         }
         if cutoff:
-            token_query = text(
-                str(token_query.text) + " AND c.start_time >= :cutoff"
-            )
+            token_query = text(str(token_query.text) + " AND c.start_time >= :cutoff")
             params["cutoff"] = cutoff
-        token_query = text(
-            str(token_query.text) + " GROUP BY model, day ORDER BY day"
-        )
+        token_query = text(str(token_query.text) + " GROUP BY model, day ORDER BY day")
 
         rows = session.execute(token_query, params).mappings().all()
 
@@ -1320,13 +1322,10 @@ async def get_project_costs(
             if cost is not None:
                 cost_by_model[model] = cost_by_model.get(model, 0.0) + cost
                 day_str = str(row["day"])
-                daily_cost_map[day_str] = (
-                    daily_cost_map.get(day_str, 0.0) + cost
-                )
+                daily_cost_map[day_str] = daily_cost_map.get(day_str, 0.0) + cost
 
         daily_costs = [
-            {"date": d, "cost": round(c, 4)}
-            for d, c in sorted(daily_cost_map.items())
+            {"date": d, "cost": round(c, 4)} for d, c in sorted(daily_cost_map.items())
         ]
 
     except Exception:
@@ -1357,7 +1356,7 @@ async def get_project_costs(
                 continue
             inp = tu.get("input_tokens", 0) or 0
             out = tu.get("output_tokens", 0) or 0
-            cache = tu.get("cache_read_input_tokens", 0) or 0
+            cache = tu.get("cache_read_tokens", 0) or 0
             total_input += inp
             total_output += out
             total_cache_read += cache
@@ -1367,12 +1366,9 @@ async def get_project_costs(
 
     total_cost = round(sum(cost_by_model.values()), 4)
     cost_by_model = {
-        k: round(v, 4)
-        for k, v in sorted(cost_by_model.items(), key=lambda x: -x[1])
+        k: round(v, 4) for k, v in sorted(cost_by_model.items(), key=lambda x: -x[1])
     }
-    cache_ratio = (
-        round(total_cache_read / total_input, 4) if total_input > 0 else 0.0
-    )
+    cache_ratio = round(total_cache_read / total_input, 4) if total_input > 0 else 0.0
 
     return {
         "total_cost_usd": total_cost,
@@ -1404,10 +1400,14 @@ async def get_project_memory(
     """Memory depth analysis for a project."""
     workspace_id = auth.workspace_id
 
-    project = session.query(Project).filter(
-        Project.id == project_id,
-        Project.workspace_id == workspace_id,
-    ).first()
+    project = (
+        session.query(Project)
+        .filter(
+            Project.id == project_id,
+            Project.workspace_id == workspace_id,
+        )
+        .first()
+    )
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
@@ -1435,15 +1435,15 @@ async def get_project_memory(
     for snap in memory_snapshots:
         if dir_slug and dir_slug in snap.source_path:
             content = snap.body.get("content", "")
-            size = (
-                len(content.encode("utf-8")) if content else snap.file_size_bytes
+            size = len(content.encode("utf-8")) if content else snap.file_size_bytes
+            matched_files.append(
+                {
+                    "filename": snap.body.get(
+                        "filename", snap.source_path.split("/")[-1]
+                    ),
+                    "size_bytes": size,
+                }
             )
-            matched_files.append({
-                "filename": snap.body.get(
-                    "filename", snap.source_path.split("/")[-1]
-                ),
-                "size_bytes": size,
-            })
             total_bytes += size
 
     file_count = len(matched_files)
@@ -1459,9 +1459,7 @@ async def get_project_memory(
             .filter(Conversation.success == True)  # noqa: E712
             .label("success"),
             func.avg(
-                func.extract(
-                    "epoch", Conversation.end_time - Conversation.start_time
-                )
+                func.extract("epoch", Conversation.end_time - Conversation.start_time)
             ).label("avg_duration"),
         )
         .filter(

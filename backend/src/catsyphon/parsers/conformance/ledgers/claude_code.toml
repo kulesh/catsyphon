@@ -45,6 +45,7 @@
 "assistant:message.usage.output_tokens" = "message.token_usage"
 "assistant:message.usage.cache_creation_input_tokens" = "message.token_usage"
 "assistant:message.usage.cache_read_input_tokens" = "message.token_usage"
+"assistant:{apiBlockIndex,message.id}" = "pick the one record that reports an API message's usage: block 0, or in older logs the first record seen for the id"
 "assistant:thinkingMetadata.**" = "message.thinking_metadata level and disabled"
 "assistant:effort" = "message.thinking_metadata.effort"
 "assistant:thinkingDurationMs" = "message.thinking_metadata.duration_ms"
@@ -86,7 +87,6 @@
 "user:serverClassifierContext.**" = "permission classifier internals"
 
 # Assistant turn
-"assistant:message.id" = "API message id. Needed to count usage once per API message: see the known failure in test_conformance.py"
 "assistant:message.type" = "constant 'message'"
 "assistant:message.stop_sequence" = "always null in practice"
 "assistant:message.stop_details" = "detail behind stop_reason"
@@ -108,7 +108,6 @@
 "assistant:advisorModel" = "advisor model id; kept in raw_data"
 "assistant:madeBy" = "delegation signal (model vs harness); kept in raw_data, promote with the run model"
 "assistant:perTurnEffort" = "duplicate of effort for the turn"
-"assistant:apiBlockIndex" = "index of this content block within the API message"
 "assistant:promptCacheRequested" = "cache TTL requested"
 "assistant:serverClassifierRequest" = "permission classifier request id"
 "assistant:thinkingDisplay" = "UI display mode"
@@ -137,4 +136,3 @@
 "system/stop_hook_summary:toolUseID" = "hook invocation id"
 "file-history-snapshot:messageId" = "link to the message the snapshot belongs to"
 "file-history-snapshot:isSnapshotUpdate" = "snapshot bookkeeping"
-"tool-result:**" = "not a Claude Code record kind; an artifact of the hand-written legacy fixtures"

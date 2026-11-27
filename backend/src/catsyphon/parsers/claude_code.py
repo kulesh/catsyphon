@@ -98,6 +98,9 @@ class ClaudeCodeParser:
     # conversational record, which follows at most a few bookkeeping ones.
     _METADATA_SCAN_LINES = 25
 
+    # How far past a chunk to look for the results of its tool calls.
+    _TOOL_RESULT_LOOKAHEAD_LINES = 5000
+
     # Record kinds that carry no conversation and produce no message. Each
     # is accounted for, with the reason, in conformance/ledgers/claude_code.toml.
     _BOOKKEEPING_RECORD_TYPES = frozenset(
@@ -440,12 +443,22 @@ class ClaudeCodeParser:
 
         # Match tool calls with results (within this chunk)
         tool_result_map = match_tool_calls_with_results(conversation_messages)
+        tool_result_map.update(
+            self._peek_tool_results(
+                file_path,
+                new_offset,
+                self._unanswered_tool_use_ids(conversation_messages, tool_result_map),
+            )
+        )
+        usage_owners = self._usage_owners(conversation_messages)
 
         # Convert conversational messages
         parsed_messages: list[ParsedMessage] = []
         for msg_data in conversation_messages:
             try:
-                parsed_msg = self._convert_to_parsed_message(msg_data, tool_result_map)
+                parsed_msg = self._convert_to_parsed_message(
+                    msg_data, tool_result_map, usage_owners
+                )
                 if parsed_msg:
                     parsed_messages.append(parsed_msg)
             except Exception as e:
@@ -690,12 +703,15 @@ class ClaudeCodeParser:
 
         # Match tool calls with results (only for conversational messages)
         tool_result_map = match_tool_calls_with_results(conversation_messages)
+        usage_owners = self._usage_owners(conversation_messages)
 
         # Convert conversational messages
         parsed_messages = []
         for msg_data in conversation_messages:
             try:
-                parsed_msg = self._convert_to_parsed_message(msg_data, tool_result_map)
+                parsed_msg = self._convert_to_parsed_message(
+                    msg_data, tool_result_map, usage_owners
+                )
                 if parsed_msg:
                     parsed_messages.append(parsed_msg)
             except Exception as e:
@@ -871,13 +887,16 @@ class ClaudeCodeParser:
 
         # Match tool calls with results (only for conversational messages)
         tool_result_map = match_tool_calls_with_results(conversation_messages)
+        usage_owners = self._usage_owners(conversation_messages)
 
         # Convert conversational messages
         parsed_messages = []
 
         for msg_data in conversation_messages:
             try:
-                parsed_msg = self._convert_to_parsed_message(msg_data, tool_result_map)
+                parsed_msg = self._convert_to_parsed_message(
+                    msg_data, tool_result_map, usage_owners
+                )
                 if parsed_msg:
                     parsed_messages.append(parsed_msg)
             except Exception as e:
@@ -911,7 +930,10 @@ class ClaudeCodeParser:
         return parsed_messages
 
     def _convert_to_parsed_message(
-        self, msg_data: dict[str, Any], tool_result_map: dict[str, dict[str, Any]]
+        self,
+        msg_data: dict[str, Any],
+        tool_result_map: dict[str, dict[str, Any]],
+        usage_owners: Optional[set[int]] = None,
     ) -> Optional[ParsedMessage]:
         """
         Convert a raw message to ParsedMessage.
@@ -984,9 +1006,11 @@ class ClaudeCodeParser:
         code_changes = self._detect_code_changes(tool_calls)
 
         # Extract token usage (assistant messages only)
+        # Usage is repeated on every record of an API message; only the
+        # record that owns it reports it (see _usage_owners).
         usage = message.get("usage", {})
         token_usage = None
-        if usage:
+        if usage and (usage_owners is None or id(msg_data) in usage_owners):
             token_usage = {
                 "input_tokens": usage.get("input_tokens", 0),
                 "output_tokens": usage.get("output_tokens", 0),
@@ -1208,6 +1232,98 @@ class ClaudeCodeParser:
             return "response"
         return "response"
 
+    @staticmethod
+    def _usage_owners(records: list[dict[str, Any]]) -> set[int]:
+        """Pick the one record per API message that reports its token usage.
+
+        Claude Code writes one record per content block and repeats the API
+        message's ``usage`` on each, so summing every record overstates
+        tokens by the number of blocks. The owner is the record for the
+        first block: ``apiBlockIndex == 0`` where the log has that field,
+        which holds no matter how a file is split into chunks. Older logs
+        have no index, so there the first record seen with a given message
+        id owns it.
+
+        Returns the ``id()`` of each owning record.
+        """
+        owners: set[int] = set()
+        seen_message_ids: set[str] = set()
+        for record in records:
+            message = record.get("message")
+            if not isinstance(message, dict) or not message.get("usage"):
+                continue
+            message_id = message.get("id")
+            block_index = record.get("apiBlockIndex")
+            if block_index is not None:
+                is_first_block = block_index == 0
+            else:
+                is_first_block = not message_id or message_id not in seen_message_ids
+            if message_id:
+                seen_message_ids.add(message_id)
+            if is_first_block:
+                owners.add(id(record))
+        return owners
+
+    @staticmethod
+    def _unanswered_tool_use_ids(
+        records: list[dict[str, Any]], tool_result_map: dict[str, dict[str, Any]]
+    ) -> set[str]:
+        """Return ids of tool calls in *records* that have no result yet."""
+        unanswered: set[str] = set()
+        for record in records:
+            content = (record.get("message") or {}).get("content")
+            if not isinstance(content, list):
+                continue
+            for item in content:
+                if isinstance(item, dict) and item.get("type") == "tool_use":
+                    tool_use_id = item.get("id")
+                    if tool_use_id and tool_use_id not in tool_result_map:
+                        unanswered.add(tool_use_id)
+        return unanswered
+
+    def _peek_tool_results(
+        self, file_path: Path, offset: int, tool_use_ids: set[str]
+    ) -> dict[str, dict[str, Any]]:
+        """Find results for *tool_use_ids* that lie beyond this chunk.
+
+        A chunk boundary can fall between a tool call and its result. The
+        result is then read ahead, without moving the cursor, so the call is
+        complete in the chunk that owns it. The record holding the result is
+        still parsed as a message by the next chunk.
+
+        The scan stops when every id is answered or after
+        ``_TOOL_RESULT_LOOKAHEAD_LINES`` lines. Only lines that mention a
+        tool result are decoded, so the cost is a string search per line.
+        """
+        found: dict[str, dict[str, Any]] = {}
+        if not tool_use_ids:
+            return found
+        try:
+            with file_path.open("r", encoding="utf-8") as f:
+                f.seek(offset)
+                for _ in range(self._TOOL_RESULT_LOOKAHEAD_LINES):
+                    line = f.readline()
+                    if not line:
+                        break
+                    if '"tool_result"' not in line:
+                        continue
+                    try:
+                        record = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue  # partial trailing line; a later pass has it
+                    if not isinstance(record, dict):
+                        continue
+                    for tool_use_id, result in match_tool_calls_with_results(
+                        [record]
+                    ).items():
+                        if tool_use_id in tool_use_ids:
+                            found[tool_use_id] = result
+                    if len(found) == len(tool_use_ids):
+                        break
+        except (OSError, UnicodeDecodeError):
+            return found
+        return found
+
     def _extract_tool_call(
         self, tool_use_item: dict[str, Any], tool_result_map: dict[str, dict[str, Any]]
     ) -> Optional[ToolCall]:
@@ -1233,9 +1349,15 @@ class ClaudeCodeParser:
             return None
 
         # Look up result
-        result_item = tool_result_map.get(tool_use_id, {})
-        result_content = result_item.get("content", "")
-        is_error = result_item.get("is_error", False)
+        # A call with no result yet (still running, or interrupted) has
+        # result None, which is distinct from a result that is empty.
+        result_item = tool_result_map.get(tool_use_id)
+        if result_item is None:
+            result_content = None
+            is_error = False
+        else:
+            result_content = result_item.get("content", "")
+            is_error = result_item.get("is_error", False)
 
         return ToolCall(
             tool_name=tool_name,

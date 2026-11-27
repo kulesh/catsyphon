@@ -27,28 +27,10 @@ FIXTURES = Path(__file__).parent / "fixtures"
 CORPUS = sorted(FIXTURES.rglob("*.jsonl"))
 CORPUS_IDS = [str(path.relative_to(FIXTURES)) for path in CORPUS]
 
-TOKENS = "usage.input_tokens usage.output_tokens usage.cache_read_input_tokens"
-
 # Invariants the parser is known to violate, per fixture ("*" for all).
-# Each is a bug or a fixture defect with a reason. The xfail is strict, so
-# an entry turns the suite red the day its bug is fixed and must be removed.
-KNOWN_FAILURES: dict[tuple[str, str], str] = {
-    **{
-        ("*", name): (
-            "Claude Code writes one record per content block and repeats the "
-            "API message's usage on each. The parser counts every repeat, so "
-            "tokens are overstated (about 2.5x on the 2.1.332 fixture)."
-        )
-        for name in TOKENS.split()
-    },
-    **{
-        (fixture, "no_unknown_record_types"): (
-            "Hand-written fixture uses a 'tool-result' record kind that "
-            "Claude Code never wrote."
-        )
-        for fixture in ("agent_conversation.jsonl", "main_conversation_for_agent.jsonl")
-    },
-}
+# Each is a bug with a reason. The xfail is strict, so an entry turns the
+# suite red the day its bug is fixed and must be removed.
+KNOWN_FAILURES: dict[tuple[str, str], str] = {}
 
 
 def known_failure(fixture: str, invariant: str) -> str | None:

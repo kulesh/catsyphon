@@ -81,13 +81,10 @@ def check_claude_code(
     } & tool_use_ids
     parsed_calls = [call for m in conversation.messages for call in m.tool_calls]
     check("tool_calls", len(tool_use_ids), len(parsed_calls))
-    # The parser reports a pending call as an empty result, so pairing can
-    # only be bounded from below: no answered call may lose its result.
-    paired = sum(1 for call in parsed_calls if call.result is not None)
-    results.append(
-        InvariantResult(
-            "tool_results_paired", paired >= len(answered), len(answered), paired
-        )
+    check(
+        "tool_results_paired",
+        len(answered),
+        sum(1 for call in parsed_calls if call.result is not None),
     )
 
     usage = _usage_by_api_message(records).values()
