@@ -95,14 +95,18 @@ Dec 2026       Q1 2027         Q2 2027          Q3 2027            Q4 2027
 
 Nothing else is credible until current sessions ingest correctly and the suite is green.
 
-- [ ] Fix `parse_metadata`: take cwd, branch, version from the first record that has them, not the first record with a `sessionId`
-- [ ] Handle new record types: `ai-title` to session title; `attachment`, `tools-used`, `queue-operation`, `last-prompt` parsed or explicitly ignored, never "unknown"
-- [ ] Capture `entrypoint`, `clientPlatform`, `permissionMode`, `turnOrigin`, `madeBy`, `effort`, `thinkingDurationMs`, `requestedModel` into message and conversation JSONB
+- [x] Parser eval that stays current: format ledger, raw-vs-parsed invariants, ablation ([guide](../guides/parser-conformance.md))
+- [x] Fix `parse_metadata`: take cwd, branch, version from the first record that has them, not the first record with a `sessionId`
+- [x] New record types (`ai-title`, `attachment`, `cost-state`, `tools-used`, `last-prompt`, `mode`, `atis-latch`) recognised and classified in the ledger, never "unknown"
+- [x] Capture `effort` and `thinkingDurationMs` into message thinking metadata
+- [ ] Fix token usage counted once per content block instead of once per API message (about 2.5x overstated on current logs; found by the eval, recorded as a known failure). Needs dedup that holds across chunk boundaries, and a re-ingest
+- [ ] Session title from `ai-title`: needs a conversation title field carried through `MessageChunk` and ingestion
+- [ ] Promote the delegation signals (`entrypoint`, `clientPlatform`, `permissionMode`, `turnOrigin`, `madeBy`, `requestedModel`) out of `raw_data` into queryable fields; lands with the run model in Phase 1
 - [ ] Same audit for the Codex parser against a current Codex CLI session
 - [ ] Repair the 52 failing or erroring tests
 - [ ] Add GitHub Actions: pytest, mypy, ruff, frontend tsc and vitest
-- [ ] Format canary: scheduled job that installs the latest Claude Code and Codex CLIs, runs a scripted session, ingests it, and fails on any unknown record type or null core field
-- [ ] Pricing: load from a maintained data file instead of a hardcoded dict; surface "unpriced model" in the UI instead of a blank
+- [ ] Format canary: scheduled job that installs the latest Claude Code and Codex CLIs, runs a scripted session, and runs `catsyphon parse-eval` on it
+- [ ] Pricing: prefer the vendor-computed cost in the log's `cost-state` record; fall back to a maintained data file; surface "unpriced model" in the UI instead of a blank
 - [x] Beads removed; open backlog frozen in the snapshot, superseded by this roadmap
 - [ ] README quick start aligned with `./catsyphon up`
 

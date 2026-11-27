@@ -18,6 +18,7 @@ New to CatSyphon? Read these in order:
 | [Enterprise Deployment](guides/enterprise-deployment.md) | Team/organization deployment |
 | [Parser Quickstart](guides/parser-quickstart.md) | Adding support for new agents |
 | [Plugin SDK](guides/plugin-sdk.md) | Parser plugin development guide |
+| [Parser Conformance](guides/parser-conformance.md) | How parser drift is detected: format ledger, invariants, ablation |
 | [Git Conventions](guides/git-conventions.md) | Commit message format and workflow |
 
 ## Architecture

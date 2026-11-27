@@ -60,6 +60,7 @@ frontend/src/
 - `parsers/codex.py` — OpenAI Codex parser implementation
 - `services/ingestion_service.py` — Chunked ingestion orchestration
 - `pipeline/ingestion.py` — `StageMetrics` class for pipeline instrumentation
+- `parsers/conformance/` — parser eval: format ledger, raw-vs-parsed invariants, ablation ([guide](docs/guides/parser-conformance.md))
 
 ## Running the App
 
@@ -98,6 +99,9 @@ uv run uvicorn catsyphon.api.app:app --reload   # Dev server with hot reload
 uv run catsyphon ingest <path> --project "name"        # One-time import
 uv run catsyphon ingest <path> --enable-tagging         # With LLM tagging
 uv run catsyphon ingest <path> --force                  # Force re-ingest (skip dedup)
+
+# Parser eval
+uv run catsyphon parse-eval ~/.claude/projects        # Drift and fidelity report on real logs
 
 # Test & quality
 python3 -m pytest                                # All tests
