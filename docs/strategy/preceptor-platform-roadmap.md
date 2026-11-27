@@ -2,6 +2,7 @@
 
 **Date**: 2026-02-23
 **Companion**: [Preceptor Platform Analysis](preceptor-platform-analysis.md)
+**Re-sequenced by**: [2027 Relevance Assessment and Roadmap](2027-relevance-roadmap.md) (2026-11-27)
 
 ---
 

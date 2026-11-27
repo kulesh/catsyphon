@@ -55,6 +55,7 @@ New to CatSyphon? Read these in order:
 
 | Document | Description |
 |----------|-------------|
+| [2027 Relevance Assessment and Roadmap](strategy/2027-relevance-roadmap.md) | Current positioning, evidence of drift, phased 2027 roadmap, stop list |
 | [Preceptor Platform Analysis](strategy/preceptor-platform-analysis.md) | Gap analysis: CatSyphon + AIObscura as AI mentoring platform |
 | [Preceptor Platform Roadmap](strategy/preceptor-platform-roadmap.md) | Phased roadmap to close gaps across both tools |
 
