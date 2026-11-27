@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## First Things First
 
-BEFORE ANYTHING ELSE: run 'bd ready' and review available work
+BEFORE ANYTHING ELSE: read the roadmap at [docs/strategy/2027-relevance-roadmap.md](docs/strategy/2027-relevance-roadmap.md) and find the current phase
 
 ## Assistant's Role
 
@@ -145,20 +145,13 @@ feat(parser): add Cursor log format support
 fix(pipeline): prevent deadlock on concurrent session ingestion
 ```
 
-Beads state (`.beads/issues.jsonl`) must be committed separately from code changes. See [docs/guides/git-conventions.md](docs/guides/git-conventions.md) for full rules.
+See [docs/guides/git-conventions.md](docs/guides/git-conventions.md) for full rules.
 
-## Issue Tracking with bd (beads)
+## Planning and Issue Tracking
 
-**CRITICAL**: Always use `bd` for task tracking, never markdown TODOs.
-
-```bash
-bd ready                                           # Show unblocked work
-bd create --title="Title" --type=bug|feature|task --priority=0-4  # Create issue
-bd update <id> --status=in_progress               # Claim task
-bd close <id> --reason="Completed"                # Complete task
-```
-
-Priority: 0=critical, 1=high, 2=medium (default), 3=low, 4=backlog. Always commit `.beads/issues.jsonl` with code changes.
+- The plan of record is [docs/strategy/2027-relevance-roadmap.md](docs/strategy/2027-relevance-roadmap.md). Check it before asking "what should I work on?", and tick its checkboxes as work lands.
+- Bugs and discovered work go to GitHub Issues on `kulesh/catsyphon`.
+- Do not scatter TODO lists across the codebase or docs.
 
 ## Configuration
 

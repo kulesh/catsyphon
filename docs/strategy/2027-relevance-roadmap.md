@@ -42,7 +42,7 @@ All three need the full transcript, across vendors, held by the team rather than
 | Fields present but ignored | `entrypoint`, `clientPlatform`, `permissionMode`, `turnOrigin`, `madeBy`, `effort`, `thinkingDurationMs`, `requestedModel`, extended `usage` | These are the delegation and autonomy signals the new positioning needs. `thinkingDurationMs` closes `catsyphon-1zn` with no heuristics |
 | Backend tests (`pytest -m "not slow and not benchmark"`) | 1097 passed, 6 failed, 46 errors | Tests drifted from code (`FileWatcher.__init__` signature, LLM client mocks). No CI exists to have caught it |
 | `llm/pricing.py` | Newest entries are Claude 4.6, GPT-4.1-mini, Gemini 1.5 | Unknown model returns `None`, so cost views are blank for current models |
-| Beads backlog | 105 open, 2 in progress | Roughly half is scale and enterprise plumbing for load that does not exist |
+| Beads backlog (tracker since removed) | 105 open, 2 in progress | Roughly half is scale and enterprise plumbing for load that does not exist |
 | Watch daemon | `watch.py` + `daemon_manager.py` = 2,458 lines; a steady stream of OOM, duplicate-detection, and recovery fixes | The highest-maintenance component watches a laptop directory, which is the wrong place to look (see 3.1) |
 
 The ingestion core (chunked parsing, dedup, change detection, collector protocol, analysis provenance) is sound and worth keeping. The drift is at the edges.
@@ -103,7 +103,8 @@ Nothing else is credible until current sessions ingest correctly and the suite i
 - [ ] Add GitHub Actions: pytest, mypy, ruff, frontend tsc and vitest
 - [ ] Format canary: scheduled job that installs the latest Claude Code and Codex CLIs, runs a scripted session, ingests it, and fails on any unknown record type or null core field
 - [ ] Pricing: load from a maintained data file instead of a hardcoded dict; surface "unpriced model" in the UI instead of a blank
-- [ ] Backlog triage per section 6; README quick start aligned with `./catsyphon up`
+- [x] Beads removed; open backlog frozen in the snapshot, superseded by this roadmap
+- [ ] README quick start aligned with `./catsyphon up`
 
 **Removes**: about half the open backlog.
 **Gate**: this document's own authoring session ingests with correct project, branch, version, and title.
@@ -111,7 +112,7 @@ Nothing else is credible until current sessions ingest correctly and the suite i
 ### Phase 1: Capture where work happens (Q1 2027)
 
 - [ ] **Hook collector.** A `SessionEnd`/`Stop` hook that posts the transcript to the existing Collector Events API. Works in cloud containers, CI, and laptops with one mechanism and no daemon. Ship as a copy-paste `settings.json` snippet and as a committed-to-repo variant so every session on a repo reports in
-- [ ] **Redaction at ingestion** (`catsyphon-7yq`, promoted). Central collection of transcripts from every machine is not acceptable without secret and PII scrubbing before storage
+- [ ] **Redaction at ingestion** (`catsyphon-7yq` in the [backlog snapshot](../archive/beads-backlog-2026-11.md), promoted). Central collection of transcripts from every machine is not acceptable without secret and PII scrubbing before storage
 - [ ] **Run model.** Group a parent session with its subagents and workflow children into one run. Classify each run as interactive, delegated, or scheduled from `entrypoint`, `turnOrigin`, and `permissionMode`. Extends the existing hierarchy and orphan-policy work
 - [ ] **OTel as the thin lane.** Accept Claude Code OTLP alongside Codex. Store, join to runs by session id, build no dashboards on it
 - [ ] **Read-only MCP server.** Five tools: search runs, get run, get transcript slice, list projects, stats. This is the first agent-facing surface and replaces the semantic-search epic
@@ -160,6 +161,8 @@ The February roadmap's Phases 1-3, built on outcomes instead of on the skill run
 ---
 
 ## 6. Stop list
+
+`catsyphon-*` ids here and elsewhere in this document refer to the frozen [backlog snapshot](../archive/beads-backlog-2026-11.md).
 
 | Stop | Issues | Why |
 |---|---|---|
