@@ -333,9 +333,11 @@ class TestMCPDetectorWithMockedLLM:
         }
 
         with patch.object(
-            detector.client.chat.completions, "create", return_value=mock_response
+            detector.client._client.chat.completions,
+            "create",
+            return_value=mock_response,
         ):
-            recommendations = detector._detect_with_llm(
+            recommendations, _metrics = detector._detect_with_llm(
                 narrative="Test narrative with postgres",
                 detected_categories=detected_categories,
             )
@@ -350,9 +352,11 @@ class TestMCPDetectorWithMockedLLM:
         mock_response.choices = [MagicMock(message=MagicMock(content=None))]
 
         with patch.object(
-            detector.client.chat.completions, "create", return_value=mock_response
+            detector.client._client.chat.completions,
+            "create",
+            return_value=mock_response,
         ):
-            recommendations = detector._detect_with_llm(
+            recommendations, _metrics = detector._detect_with_llm(
                 narrative="Test",
                 detected_categories={},
             )
@@ -383,9 +387,11 @@ class TestMCPDetectorWithMockedLLM:
         ]
 
         with patch.object(
-            detector.client.chat.completions, "create", return_value=mock_response
+            detector.client._client.chat.completions,
+            "create",
+            return_value=mock_response,
         ):
-            recommendations = detector._detect_with_llm(
+            recommendations, _metrics = detector._detect_with_llm(
                 narrative="Test",
                 detected_categories={},
             )
@@ -426,9 +432,11 @@ class TestMCPDetectorWithMockedLLM:
         ]
 
         with patch.object(
-            detector.client.chat.completions, "create", return_value=mock_response
+            detector.client._client.chat.completions,
+            "create",
+            return_value=mock_response,
         ):
-            recommendations = detector._detect_with_llm(
+            recommendations, _metrics = detector._detect_with_llm(
                 narrative="Test",
                 detected_categories={},
             )

@@ -10,16 +10,17 @@ from catsyphon.tagging.llm_tagger import LLMTagger
 
 
 @pytest.fixture
-@patch("catsyphon.tagging.llm_tagger.OpenAI")
-def llm_tagger(mock_openai_class: Mock) -> LLMTagger:
-    """Create an LLM tagger instance with mocked OpenAI client."""
-    # Mock the OpenAI client
-    mock_client = Mock()
-    mock_openai_class.return_value = mock_client
+def llm_tagger() -> LLMTagger:
+    """Create an LLM tagger backed by the OpenAI adapter with a mocked SDK.
 
-    tagger = LLMTagger(api_key="test_api_key", model="gpt-4o-mini")
-    tagger.client = mock_client
-    return tagger
+    LLMTagger talks to a provider-agnostic LLMClient; for provider "openai"
+    that is OpenAIAnalyticsClient, which wraps the OpenAI SDK client in
+    ``_client``. Tests swap that SDK client for a mock so the full
+    tagger -> adapter -> SDK call path is exercised without network access.
+    """
+    with patch("openai.OpenAI") as mock_openai_class:
+        mock_openai_class.return_value = Mock()
+        return LLMTagger(api_key="test_api_key", model="gpt-4o-mini")
 
 
 @pytest.fixture
@@ -53,18 +54,18 @@ def sample_conversation() -> ParsedConversation:
 class TestLLMTagger:
     """Tests for LLMTagger class."""
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
+    @patch("openai.OpenAI")
     def test_initialization(self, mock_openai_class: Mock):
         """Test tagger initialization."""
         mock_openai_class.return_value = Mock()
         tagger = LLMTagger(api_key="test_key", model="gpt-4o-mini", max_tokens=500)
         assert tagger.model == "gpt-4o-mini"
         assert tagger.max_tokens == 500
+        assert tagger.provider == "openai"
+        mock_openai_class.assert_called_once_with(api_key="test_key")
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
     def test_tag_conversation_success(
         self,
-        mock_openai_class: Mock,
         llm_tagger: LLMTagger,
         sample_conversation: ParsedConversation,
     ):
@@ -93,7 +94,7 @@ class TestLLMTagger:
 
         mock_client = Mock()
         mock_client.chat.completions.create.return_value = mock_response
-        llm_tagger.client = mock_client
+        llm_tagger.client._client = mock_client
 
         # Tag conversation
         tags, metrics = llm_tagger.tag_conversation(sample_conversation)
@@ -125,10 +126,8 @@ class TestLLMTagger:
         assert call_kwargs["temperature"] == 0.3
         assert call_kwargs["response_format"] == {"type": "json_object"}
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
     def test_tag_conversation_with_invalid_intent(
         self,
-        mock_openai_class: Mock,
         llm_tagger: LLMTagger,
         sample_conversation: ParsedConversation,
     ):
@@ -156,17 +155,15 @@ class TestLLMTagger:
 
         mock_client = Mock()
         mock_client.chat.completions.create.return_value = mock_response
-        llm_tagger.client = mock_client
+        llm_tagger.client._client = mock_client
 
         tags, _ = llm_tagger.tag_conversation(sample_conversation)
 
         # Should default to "other" for invalid intent
         assert tags.intent == "other"
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
     def test_tag_conversation_with_invalid_outcome(
         self,
-        mock_openai_class: Mock,
         llm_tagger: LLMTagger,
         sample_conversation: ParsedConversation,
     ):
@@ -193,17 +190,15 @@ class TestLLMTagger:
 
         mock_client = Mock()
         mock_client.chat.completions.create.return_value = mock_response
-        llm_tagger.client = mock_client
+        llm_tagger.client._client = mock_client
 
         tags, _ = llm_tagger.tag_conversation(sample_conversation)
 
         # Should default to "unknown" for invalid outcome
         assert tags.outcome == "unknown"
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
     def test_tag_conversation_with_invalid_sentiment(
         self,
-        mock_openai_class: Mock,
         llm_tagger: LLMTagger,
         sample_conversation: ParsedConversation,
     ):
@@ -230,17 +225,15 @@ class TestLLMTagger:
 
         mock_client = Mock()
         mock_client.chat.completions.create.return_value = mock_response
-        llm_tagger.client = mock_client
+        llm_tagger.client._client = mock_client
 
         tags, _ = llm_tagger.tag_conversation(sample_conversation)
 
         # Should default to "neutral" for invalid sentiment
         assert tags.sentiment == "neutral"
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
     def test_sentiment_score_clamping(
         self,
-        mock_openai_class: Mock,
         llm_tagger: LLMTagger,
         sample_conversation: ParsedConversation,
     ):
@@ -268,17 +261,15 @@ class TestLLMTagger:
 
         mock_client = Mock()
         mock_client.chat.completions.create.return_value = mock_response
-        llm_tagger.client = mock_client
+        llm_tagger.client._client = mock_client
 
         tags, _ = llm_tagger.tag_conversation(sample_conversation)
 
         # Score should be clamped to -1.0
         assert tags.sentiment_score == -1.0
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
     def test_features_list_truncation(
         self,
-        mock_openai_class: Mock,
         llm_tagger: LLMTagger,
         sample_conversation: ParsedConversation,
     ):
@@ -305,17 +296,15 @@ class TestLLMTagger:
 
         mock_client = Mock()
         mock_client.chat.completions.create.return_value = mock_response
-        llm_tagger.client = mock_client
+        llm_tagger.client._client = mock_client
 
         tags, _ = llm_tagger.tag_conversation(sample_conversation)
 
         # Features should be truncated to 5
         assert len(tags.features) == 5
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
     def test_problems_list_truncation(
         self,
-        mock_openai_class: Mock,
         llm_tagger: LLMTagger,
         sample_conversation: ParsedConversation,
     ):
@@ -342,24 +331,22 @@ class TestLLMTagger:
 
         mock_client = Mock()
         mock_client.chat.completions.create.return_value = mock_response
-        llm_tagger.client = mock_client
+        llm_tagger.client._client = mock_client
 
         tags, _ = llm_tagger.tag_conversation(sample_conversation)
 
         # Problems should be truncated to 5
         assert len(tags.problems) == 5
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
     def test_tag_conversation_api_error(
         self,
-        mock_openai_class: Mock,
         llm_tagger: LLMTagger,
         sample_conversation: ParsedConversation,
     ):
         """Test fallback behavior when OpenAI API fails."""
         mock_client = Mock()
         mock_client.chat.completions.create.side_effect = Exception("API Error")
-        llm_tagger.client = mock_client
+        llm_tagger.client._client = mock_client
 
         # Should return fallback tags instead of crashing
         tags, _ = llm_tagger.tag_conversation(sample_conversation)
@@ -369,10 +356,8 @@ class TestLLMTagger:
         assert tags.sentiment == "neutral"
         assert tags.sentiment_score == 0.0
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
     def test_tag_conversation_empty_response(
         self,
-        mock_openai_class: Mock,
         llm_tagger: LLMTagger,
         sample_conversation: ParsedConversation,
     ):
@@ -386,7 +371,7 @@ class TestLLMTagger:
 
         mock_client = Mock()
         mock_client.chat.completions.create.return_value = mock_response
-        llm_tagger.client = mock_client
+        llm_tagger.client._client = mock_client
 
         tags, _ = llm_tagger.tag_conversation(sample_conversation)
 
@@ -395,10 +380,8 @@ class TestLLMTagger:
         assert tags.outcome == "unknown"
         assert tags.sentiment == "neutral"
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
     def test_tag_conversation_invalid_json(
         self,
-        mock_openai_class: Mock,
         llm_tagger: LLMTagger,
         sample_conversation: ParsedConversation,
     ):
@@ -412,7 +395,7 @@ class TestLLMTagger:
 
         mock_client = Mock()
         mock_client.chat.completions.create.return_value = mock_response
-        llm_tagger.client = mock_client
+        llm_tagger.client._client = mock_client
 
         tags, _ = llm_tagger.tag_conversation(sample_conversation)
 
@@ -477,10 +460,8 @@ class TestLLMTagger:
         # Should handle None end_time gracefully (duration = 0)
         assert "0.0" in prompt
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
     def test_all_valid_intents(
         self,
-        mock_openai_class: Mock,
         llm_tagger: LLMTagger,
         sample_conversation: ParsedConversation,
     ):
@@ -517,15 +498,13 @@ class TestLLMTagger:
 
             mock_client = Mock()
             mock_client.chat.completions.create.return_value = mock_response
-            llm_tagger.client = mock_client
+            llm_tagger.client._client = mock_client
 
             tags, _ = llm_tagger.tag_conversation(sample_conversation)
             assert tags.intent == intent
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
     def test_all_valid_outcomes(
         self,
-        mock_openai_class: Mock,
         llm_tagger: LLMTagger,
         sample_conversation: ParsedConversation,
     ):
@@ -555,15 +534,13 @@ class TestLLMTagger:
 
             mock_client = Mock()
             mock_client.chat.completions.create.return_value = mock_response
-            llm_tagger.client = mock_client
+            llm_tagger.client._client = mock_client
 
             tags, _ = llm_tagger.tag_conversation(sample_conversation)
             assert tags.outcome == outcome
 
-    @patch("catsyphon.tagging.llm_tagger.OpenAI")
     def test_all_valid_sentiments(
         self,
-        mock_openai_class: Mock,
         llm_tagger: LLMTagger,
         sample_conversation: ParsedConversation,
     ):
@@ -593,7 +570,7 @@ class TestLLMTagger:
 
             mock_client = Mock()
             mock_client.chat.completions.create.return_value = mock_response
-            llm_tagger.client = mock_client
+            llm_tagger.client._client = mock_client
 
             tags, _ = llm_tagger.tag_conversation(sample_conversation)
             assert tags.sentiment == sentiment

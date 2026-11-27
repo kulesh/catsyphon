@@ -22,12 +22,13 @@ def mock_api_config():
 
 
 @pytest.fixture
-def file_watcher(mock_api_config):
+def file_watcher(mock_api_config, tmp_path):
     """Create a FileWatcher instance for testing with mock API config."""
     # Mock the collector client to avoid actual HTTP connections
     with patch("catsyphon.collector_client.CollectorClient") as mock_client:
         mock_client.return_value = Mock()
         return FileWatcher(
+            directory=tmp_path,
             project_name="test-project",
             developer_username="test-user",
             retry_queue=RetryQueue(),

@@ -379,10 +379,10 @@ class TestStartupScanIntegration:
 
     @patch("catsyphon.collector_client.CollectorClient")
     @patch("catsyphon.watch.WatcherDaemon._scan_existing_files")
-    def test_start_calls_scan_after_observer(
+    def test_start_calls_scan_before_observer(
         self, mock_scan, mock_collector_client, temp_watch_dir, mock_api_config
     ):
-        """Test scan is called after observer starts."""
+        """Test scan completes before observer starts (avoids duplicate detection)."""
         mock_collector_client.return_value = Mock()
         daemon = WatcherDaemon(directory=temp_watch_dir, api_config=mock_api_config)
 
@@ -404,5 +404,6 @@ class TestStartupScanIntegration:
 
         daemon.start(blocking=False)
 
-        # Verify order: observer starts before scan
-        assert call_order == ["observer", "scan"]
+        # Verify order: scan runs before observer starts, otherwise both
+        # race to process the same files (commit 9dc0b37)
+        assert call_order == ["scan", "observer"]
