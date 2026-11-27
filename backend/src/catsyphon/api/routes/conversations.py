@@ -253,6 +253,9 @@ def _conversation_to_detail(conv: Conversation) -> ConversationDetail:
 async def list_conversations(
     project_id: Optional[UUID] = Query(None, description="Filter by project ID"),
     developer_id: Optional[UUID] = Query(None, description="Filter by developer ID"),
+    collector_id: Optional[UUID] = Query(
+        None, description="Filter by the sensor or collector that sent the session"
+    ),
     agent_type: Optional[str] = Query(None, description="Filter by agent type"),
     status: Optional[str] = Query(None, description="Filter by status"),
     start_date: Optional[str] = Query(
@@ -298,6 +301,8 @@ async def list_conversations(
         filters["project_id"] = project_id
     if developer_id:
         filters["developer_id"] = developer_id
+    if collector_id:
+        filters["collector_id"] = collector_id
     if agent_type:
         filters["agent_type"] = agent_type
     if status:

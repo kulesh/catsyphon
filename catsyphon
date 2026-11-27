@@ -3,7 +3,7 @@
 # Detects installed AI tools, mounts their log directories into Docker,
 # and auto-bootstraps the database on first boot.
 #
-# Usage: ./catsyphon up | down | status | logs | reset
+# Usage: ./catsyphon up | down | status | logs | reset | enroll
 
 set -e
 
@@ -187,6 +187,14 @@ cmd_reset() {
     info "Done. Run './catsyphon up' to start fresh."
 }
 
+cmd_enroll() {
+    require_docker
+    PORT="${FRONTEND_PORT:-$DEFAULT_PORT}"
+    # Sensors reach the API through the web port, under /api.
+    url="${1:-http://$(hostname):${PORT}/api}"
+    $COMPOSE exec -T backend catsyphon enroll --url "$url"
+}
+
 # ── Dispatch ─────────────────────────────────────────────────────────
 
 case "${1:-}" in
@@ -195,14 +203,18 @@ case "${1:-}" in
     status) cmd_status ;;
     logs)   cmd_logs   ;;
     reset)  cmd_reset  ;;
+    enroll) cmd_enroll "${2:-}" ;;
     *)
-        echo "Usage: ./catsyphon <up|down|status|logs|reset>"
+        echo "Usage: ./catsyphon <up|down|status|logs|reset|enroll>"
         echo ""
         echo "  up      Detect AI tools, generate override, start stack"
         echo "  down    Stop all containers"
         echo "  status  Show container status and detected tools"
         echo "  logs    Stream backend logs"
         echo "  reset   Destroy all data and start fresh"
+        echo "  enroll  Print the command that adds another machine as a sensor."
+        echo "          Optional argument: the URL sensors use to reach this"
+        echo "          collector's API (default: http://<hostname>:<port>/api)"
         echo ""
         echo "Environment variables:"
         echo "  MIN_DOCKER_CPUS        Minimum Docker CPUs required by 'up' (default: 4)"

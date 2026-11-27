@@ -291,6 +291,61 @@ if __name__ == "__main__":
     app()
 
 
+@app.command()
+def enroll(
+    url: Optional[str] = typer.Option(
+        None,
+        help="URL sensors use to reach this collector's API, "
+        "e.g. https://catsyphon.example.com/api",
+    ),
+    workspace: Optional[str] = typer.Option(
+        None, help="Workspace name or slug; not needed when there is only one"
+    ),
+) -> None:
+    """
+    Issue an enrollment token and print the command that adds a sensor.
+
+    Run this on the collector. Run the printed command on each machine whose
+    agent sessions should be collected. Issuing a new token replaces the old
+    one; sensors that have already joined are not affected.
+    """
+    import socket
+
+    from catsyphon.db.connection import db_session
+    from catsyphon.models.db import Workspace
+    from catsyphon.sensor.enrollment import issue_token
+
+    with db_session() as session:
+        workspaces = session.query(Workspace).filter(Workspace.is_active).all()
+        if workspace:
+            workspaces = [w for w in workspaces if workspace in (w.slug, w.name)]
+        if len(workspaces) != 1:
+            names = ", ".join(w.slug for w in workspaces) or "none"
+            console.print(
+                f"[red]Expected one workspace, found: {names}.[/red] "
+                "Pass --workspace, or start the collector once to create one."
+            )
+            raise typer.Exit(1)
+        token = issue_token(session, workspaces[0])
+        session.commit()
+        workspace_name = workspaces[0].name
+
+    api_url = (url or f"http://{socket.gethostname()}:3000/api").rstrip("/")
+    console.print(f"Enrollment token for workspace [bold]{workspace_name}[/bold]:")
+    print(f"\n  {token}\n")
+    console.print("On each machine to collect from, run:")
+    print(
+        "\n  mkdir -p ~/.catsyphon && "
+        f"curl -fsSL {api_url}/sensors/sensor.py -o ~/.catsyphon/sensor.py && "
+        f"python3 ~/.catsyphon/sensor.py join {api_url} --token {token}\n"
+    )
+    if url is None:
+        console.print(
+            "[yellow]The URL above is a guess from this machine's hostname.[/yellow] "
+            "Pass --url if sensors reach the collector some other way."
+        )
+
+
 @app.command(name="parse-eval")
 def parse_eval(
     paths: list[Path] = typer.Argument(

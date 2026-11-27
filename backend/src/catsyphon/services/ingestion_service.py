@@ -182,7 +182,8 @@ class IngestionService:
             file_path: Path to the log file to ingest
             workspace_id: Workspace to ingest into
             project_name: Optional project name (auto-detected from working_directory if not provided)
-            developer_username: Optional developer username
+            developer_username: Who the session belongs to. When omitted
+                the developer is guessed from the working directory
             source_type: Source identifier (cli, upload, etc.)
             enable_tagging: Whether to queue for LLM tagging after ingestion
             collector_id: Optional collector ID for tracking
@@ -201,6 +202,7 @@ class IngestionService:
                     chunked_parser=chunked_parser,
                     workspace_id=workspace_id,
                     collector_id=collector_id,
+                    developer_username=developer_username,
                     source_type=source_type,
                     enable_tagging=enable_tagging,
                     start_time=start_time,
@@ -230,6 +232,7 @@ class IngestionService:
                 collector_id=collector_id,
                 source_type=source_type,
                 enable_tagging=enable_tagging,
+                developer_username=developer_username,
             )
 
             if outcome.success and outcome.conversation_id:
@@ -256,6 +259,7 @@ class IngestionService:
         chunked_parser: Any,
         workspace_id: UUID,
         collector_id: Optional[UUID],
+        developer_username: Optional[str],
         source_type: str,
         enable_tagging: bool,
         start_time: float,
@@ -345,6 +349,7 @@ class IngestionService:
             collector_id=collector_id,
             source_type=source_type,
             enable_tagging=enable_tagging,
+            developer_username=developer_username,
         )
 
         if outcome.success and outcome.conversation_id:
@@ -364,6 +369,7 @@ class IngestionService:
         collector_id: Optional[UUID] = None,
         source_type: str = "service",
         enable_tagging: bool = False,
+        developer_username: Optional[str] = None,
     ) -> IngestionOutcome:
         """
         Process a list of events.
@@ -421,6 +427,7 @@ class IngestionService:
                     collector_session_id=session_id,
                     workspace_id=workspace_id,
                     collector_id=collector_id,
+                    developer_username=developer_username,
                     agent_type=session_data.get("agent_type", "unknown"),
                     agent_version=session_data.get("agent_version"),
                     working_directory=session_data.get("working_directory"),

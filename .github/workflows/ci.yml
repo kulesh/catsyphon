@@ -32,7 +32,7 @@ jobs:
       # mypy --strict passes for these packages. The rest of src/ has about
       # 350 errors; add a path here as each package is cleaned up.
       - name: Types
-        run: uv run mypy src/catsyphon/parsers src/catsyphon/cli.py
+        run: uv run mypy src/catsyphon/parsers src/catsyphon/sensor src/catsyphon/api/routes/sensors.py src/catsyphon/cli.py
       - name: Tests
         run: uv run pytest -m "not slow and not benchmark"
 

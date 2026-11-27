@@ -196,7 +196,10 @@ class CollectorSessionRepository(BaseRepository[Conversation]):
         return project
 
     def _get_or_create_developer(
-        self, workspace_id: uuid.UUID, working_directory: Optional[str]
+        self,
+        workspace_id: uuid.UUID,
+        working_directory: Optional[str],
+        username: Optional[str] = None,
     ) -> Optional[Developer]:
         """
         Get or create a developer based on username extracted from working directory.
@@ -210,7 +213,9 @@ class CollectorSessionRepository(BaseRepository[Conversation]):
         Returns:
             Developer if username can be extracted, None otherwise
         """
-        username = _extract_username_from_path(working_directory)
+        # A sender that knows who it runs as says so. Otherwise the name is
+        # guessed from the path, which names nobody on a build machine.
+        username = username or _extract_username_from_path(working_directory)
         if not username:
             return None
 
@@ -254,6 +259,7 @@ class CollectorSessionRepository(BaseRepository[Conversation]):
         summaries: Optional[list[dict]] = None,
         compaction_events: Optional[list[dict]] = None,
         session_metadata: Optional[dict] = None,
+        developer_username: Optional[str] = None,
     ) -> tuple[Conversation, bool]:
         """
         Get existing session or create new one.
@@ -315,7 +321,9 @@ class CollectorSessionRepository(BaseRepository[Conversation]):
         project = self._get_or_create_project(workspace_id, working_directory)
 
         # Get or create developer from working directory (semantic parity)
-        developer = self._get_or_create_developer(workspace_id, working_directory)
+        developer = self._get_or_create_developer(
+            workspace_id, working_directory, developer_username
+        )
 
         # Inherit project/developer from parent if not resolved locally (semantic parity)
         project_id = project.id if project else None
