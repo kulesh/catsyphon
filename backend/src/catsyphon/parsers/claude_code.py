@@ -98,6 +98,11 @@ class ClaudeCodeParser:
     # conversational record, which follows at most a few bookkeeping ones.
     _METADATA_SCAN_LINES = 25
 
+    # How far past a chunk the records of one API message can reach. Blocks
+    # of a message are interleaved with tool results; the widest spread seen
+    # in real logs is 14 records.
+    _API_MESSAGE_LOOKAHEAD_LINES = 64
+
     # How far past a chunk to look for the results of its tool calls.
     _TOOL_RESULT_LOOKAHEAD_LINES = 5000
 
@@ -109,8 +114,10 @@ class ClaudeCodeParser:
             "attachment",  # context injected by the harness
             "atis-latch",
             "cost-state",
+            "file-history-delta",
             "last-prompt",
             "mode",
+            "permission-mode",
             "tools-used",
         }
     )
@@ -413,6 +420,10 @@ class ClaudeCodeParser:
         raw_lines, new_offset, new_line, is_eof = self._parse_lines_limited(
             file_path, offset, 0, limit
         )
+        if not is_eof:
+            raw_lines, new_offset, new_line, is_eof = self._finish_open_api_message(
+                file_path, raw_lines, new_offset, new_line
+            )
 
         file_size = file_path.stat().st_size
 
@@ -1232,6 +1243,51 @@ class ClaudeCodeParser:
             return "response"
         return "response"
 
+    def _finish_open_api_message(
+        self,
+        file_path: Path,
+        raw_lines: list[dict[str, Any]],
+        offset: int,
+        line: int,
+    ) -> tuple[list[dict[str, Any]], int, int, bool]:
+        """Extend a chunk so it does not end inside an API message.
+
+        Logs written before ``apiBlockIndex`` existed give no way to tell,
+        from one record, whether it is the first block of its API message.
+        Usage ownership there depends on having seen the earlier blocks, so
+        a message split across two chunks would be counted twice. Reading
+        on to the message's last record keeps each message in one chunk.
+
+        Returns ``(raw_lines, offset, line, is_eof)`` like
+        ``_parse_lines_limited``.
+        """
+        window = self._API_MESSAGE_LOOKAHEAD_LINES
+        open_ids = {
+            record["message"].get("id")
+            for record in raw_lines[-window:]
+            if record.get("type") == "assistant"
+            and "apiBlockIndex" not in record
+            and isinstance(record.get("message"), dict)
+        } - {None}
+        if not open_ids:
+            return raw_lines, offset, line, False
+
+        ahead, _, _, _ = self._parse_lines_limited(file_path, offset, line, window)
+        continuing = [
+            index
+            for index, record in enumerate(ahead)
+            if record.get("type") == "assistant"
+            and isinstance(record.get("message"), dict)
+            and record["message"].get("id") in open_ids
+        ]
+        if not continuing:
+            return raw_lines, offset, line, False
+
+        extra, new_offset, new_line, is_eof = self._parse_lines_limited(
+            file_path, offset, line, continuing[-1] + 1
+        )
+        return raw_lines + extra, new_offset, new_line, is_eof
+
     @staticmethod
     def _usage_owners(records: list[dict[str, Any]]) -> set[int]:
         """Pick the one record per API message that reports its token usage.
@@ -1240,9 +1296,10 @@ class ClaudeCodeParser:
         message's ``usage`` on each, so summing every record overstates
         tokens by the number of blocks. The owner is the record for the
         first block: ``apiBlockIndex == 0`` where the log has that field,
-        which holds no matter how a file is split into chunks. Older logs
-        have no index, so there the first record seen with a given message
-        id owns it.
+        which holds no matter how a file is split into chunks or appended
+        to. Older logs have no index, so there the first record seen with a
+        given message id owns it; ``_finish_open_api_message`` keeps such a
+        message within one chunk.
 
         Returns the ``id()`` of each owning record.
         """

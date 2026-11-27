@@ -883,3 +883,32 @@ class TestCurrentLogShape:
         conversation = ClaudeCodeParser().parse(log)
 
         assert conversation.messages[1].tool_calls[0].result is None
+
+    def test_api_message_split_by_a_chunk_boundary_is_counted_once(
+        self, tmp_path: Path
+    ) -> None:
+        """Without apiBlockIndex, ownership needs the whole message in one chunk."""
+        call = {"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {}}
+        log = self._write(
+            tmp_path,
+            [
+                self._user(),
+                self._assistant("a-0", {"type": "text", "text": "hi"}),
+                self._assistant("a-1", call),
+                self._tool_result("toolu_1"),
+            ],
+        )
+        parser = ClaudeCodeParser()
+
+        chunks = []
+        offset = 0
+        while True:
+            chunk = parser.parse_messages(log, offset=offset, limit=2)
+            chunks.append(chunk)
+            offset = chunk.next_offset
+            if chunk.is_last:
+                break
+
+        messages = [message for chunk in chunks for message in chunk.messages]
+        assert len(messages) == 4
+        assert sum(1 for message in messages if message.token_usage) == 1
