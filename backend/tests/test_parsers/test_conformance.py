@@ -91,7 +91,8 @@ class TestSkeleton:
         source.write_text(
             '{"type":"user","sessionId":"s-1","timestamp":"2026-01-01T00:00:00Z",'
             '"cwd":"/repo","message":{"role":"user","content":"my secret plan"},'
-            '"organizationUuid":"0b1c2d3e-0000-4000-8000-000000000000"}\n'
+            '"organizationUuid":"0b1c2d3e-0000-4000-8000-000000000000",'
+            '"backups":{"/home/ada/notes.md":{"version":1}}}\n'
         )
         destination = tmp_path / "out.jsonl"
 
@@ -100,6 +101,9 @@ class TestSkeleton:
         text = destination.read_text()
         assert "secret" not in text
         assert "0b1c2d3e" not in text
+        assert "ada" not in text
+        assert '"cwd":"<str:5>"' in text
+        assert '"backups":{"<key:0>":{"version":1}}' in text
         assert '"content":"<str:14>"' in text
         assert '"sessionId":"s-1"' in text
         assert '"timestamp":"2026-01-01T00:00:00Z"' in text

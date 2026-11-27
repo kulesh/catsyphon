@@ -1,9 +1,10 @@
 """Reduce a real log to its structure so it can be committed as a fixture.
 
 Real sessions contain source code, prompts, and secrets. A skeleton keeps
-everything a parser's control flow depends on (keys, record kinds, ids,
+everything a parser's control flow depends on (field names, record kinds, ids,
 timestamps, numbers, enumerated values, linking ids) and replaces free text with a
-placeholder of the form ``<str:LENGTH>``.
+placeholder of the form ``<str:LENGTH>``. Object keys that are data rather than
+field names (file paths, URLs) become ``<key:N>``.
 """
 
 from __future__ import annotations
@@ -14,7 +15,8 @@ from pathlib import Path
 from typing import Any
 
 # Keys whose string values are structural: enumerations, identifiers, and
-# the few scalars the parsers key their behavior on.
+# the few scalars the parsers key their behavior on. Working directory,
+# branch and session slug are not here: they name people and projects.
 STRUCTURAL_KEYS = frozenset(
     {
         "type", "subtype", "role", "name", "model", "version", "stop_reason",
@@ -23,7 +25,7 @@ STRUCTURAL_KEYS = frozenset(
         "perTurnEffort", "requestedModel", "advisorModel", "thinkingDisplay",
         "promptCacheRequested", "service_tier", "speed", "inference_geo",
         "renderedRole", "trigger", "status", "agentType", "hookEvent",
-        "hookName", "slug", "cwd", "gitBranch",
+        "hookName",
     }
 )  # fmt: skip
 
@@ -38,16 +40,25 @@ LINKING_KEYS = frozenset(
 )  # fmt: skip
 
 _TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
+_IDENTIFIER = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_.-]{0,63}|<key:\d+>)$")
+_PLACEHOLDER = re.compile(r"^<str:\d+>$")
 
 
 def _scrub(value: Any, key: str | None) -> Any:
     if isinstance(value, dict):
-        return {k: _scrub(v, k) for k, v in value.items()}
+        scrubbed: dict[str, Any] = {}
+        for k, v in value.items():
+            # A key that is not an identifier is data: a file path, a URL.
+            safe = k if _IDENTIFIER.match(k) else f"<key:{len(scrubbed)}>"
+            scrubbed[safe] = _scrub(v, k if safe == k else None)
+        return scrubbed
     if isinstance(value, list):
         return [_scrub(item, key) for item in value]
     if isinstance(value, str):
         if key in STRUCTURAL_KEYS or key in LINKING_KEYS or _TIMESTAMP.match(value):
             return value
+        if _PLACEHOLDER.match(value):
+            return value  # already a skeleton; scrubbing is idempotent
         return f"<str:{len(value)}>"
     return value
 

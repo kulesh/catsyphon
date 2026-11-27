@@ -6,6 +6,7 @@ For interactive features, use the web UI.
 """
 
 import logging
+import re
 from pathlib import Path
 from typing import Any, Optional
 
@@ -341,8 +342,12 @@ def parse_eval(
     unaccounted: Counter[str] = Counter()
     failed: Counter[str] = Counter()
     errors: Counter[str] = Counter()
+    skipped = 0
     for file in files:
         report = evaluate_claude_code(file)
+        if not report.is_session_log:
+            skipped += 1
+            continue
         by_version[report.agent_version or "unknown"].append(report)
         unaccounted.update(report.unaccounted)
         failed.update(result.name for result in report.failed_invariants)
@@ -352,7 +357,11 @@ def parse_eval(
     table = Table(title="Claude Code parser conformance")
     for column in ("CLI version", "Logs", "Conform", "Ledger coverage", "Drift paths"):
         table.add_column(column, justify="right")
-    for version in sorted(by_version):
+
+    def release(version: str) -> tuple[int, ...]:
+        return tuple(int(part) for part in re.findall(r"\d+", version)[:3])
+
+    for version in sorted(by_version, key=release):
         reports = by_version[version]
         drift = {path for report in reports for path in report.unaccounted}
         coverage = sum(report.coverage for report in reports) / len(reports)
@@ -364,6 +373,11 @@ def parse_eval(
             str(len(drift)),
         )
     console.print(table)
+    if skipped:
+        console.print(
+            f"Skipped {skipped} file(s) with no sessionId or CLI version: "
+            "not Claude Code session logs."
+        )
 
     if failed:
         console.print(
@@ -378,7 +392,7 @@ def parse_eval(
     if unaccounted:
         console.print(
             "\n[bold]Paths not in the ledger[/bold] "
-            "(add each to [consumed] or [ignored] in "
+            "(add each to \\[consumed] or \\[ignored] in "
             "parsers/conformance/ledgers/claude_code.toml)"
         )
         for path, count in sorted(unaccounted.items()):

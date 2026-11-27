@@ -99,13 +99,16 @@ Nothing else is credible until current sessions ingest correctly and the suite i
 - [x] Fix `parse_metadata`: take cwd, branch, version from the first record that has them, not the first record with a `sessionId`
 - [x] New record types (`ai-title`, `attachment`, `cost-state`, `tools-used`, `last-prompt`, `mode`, `atis-latch`) recognised and classified in the ledger, never "unknown"
 - [x] Capture `effort` and `thinkingDurationMs` into message thinking metadata
-- [ ] Fix token usage counted once per content block instead of once per API message (about 2.5x overstated on current logs; found by the eval, recorded as a known failure). Needs dedup that holds across chunk boundaries, and a re-ingest
+- [x] Token usage counted once per API message instead of once per content block (was about 2.5x overstated). Stored counts change only on re-ingest
+- [x] Tool results that fall in the next chunk are paired with their call; an unanswered call has no result instead of an empty one
+- [x] Project cost view reads cache tokens under the key the parser writes
+- [x] Public-log harvest from the Hugging Face Hub as an eval corpus; nine real sessions across seven CLI versions committed as scrubbed fixtures
 - [ ] Session title from `ai-title`: needs a conversation title field carried through `MessageChunk` and ingestion
 - [ ] Promote the delegation signals (`entrypoint`, `clientPlatform`, `permissionMode`, `turnOrigin`, `madeBy`, `requestedModel`) out of `raw_data` into queryable fields; lands with the run model in Phase 1
-- [ ] Same audit for the Codex parser against a current Codex CLI session
-- [ ] Repair the 52 failing or erroring tests
+- [ ] Codex parser: its own ledger and invariants, seeded from public rollout files on the Hub (`--agent codex`)
+- [x] Repair the 52 failing or erroring tests (backend suite: 1198 passed, 0 failed)
 - [ ] Add GitHub Actions: pytest, mypy, ruff, frontend tsc and vitest
-- [ ] Format canary: scheduled job that installs the latest Claude Code and Codex CLIs, runs a scripted session, and runs `catsyphon parse-eval` on it
+- [ ] Format canary: scheduled job that harvests the newest public sessions (`scripts/harvest_public_logs.py`) and runs `catsyphon parse-eval` on them; optionally also a scripted session on the latest CLI
 - [ ] Pricing: prefer the vendor-computed cost in the log's `cost-state` record; fall back to a maintained data file; surface "unpriced model" in the UI instead of a blank
 - [x] Beads removed; open backlog frozen in the snapshot, superseded by this roadmap
 - [ ] README quick start aligned with `./catsyphon up`

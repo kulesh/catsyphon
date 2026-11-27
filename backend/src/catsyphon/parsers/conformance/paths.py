@@ -26,6 +26,9 @@ from typing import Any
 
 MAX_DEPTH = 12
 
+# A key that is not an identifier (a file path, a URL) is data as well.
+_FIELD_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,63}$")
+
 # Objects keyed by an identifier (tool-use ids, uuids) are maps, not
 # structures. Their keys are data, so they collapse to one segment.
 _ID_KEY = re.compile(
@@ -59,7 +62,12 @@ def _walk(value: Any, path: str, depth: int) -> Iterator[Slot]:
     if not isinstance(value, dict) or depth >= MAX_DEPTH:
         return
     for key, child in value.items():
-        segment = "{id}" if _ID_KEY.match(key) else key
+        if _ID_KEY.match(key):
+            segment = "{id}"
+        elif not _FIELD_NAME.match(key):
+            segment = "{key}"
+        else:
+            segment = key
         child_path = f"{path}.{segment}" if path else segment
         if isinstance(child, dict):
             tag = _tag(child)

@@ -102,6 +102,7 @@ uv run catsyphon ingest <path> --force                  # Force re-ingest (skip 
 
 # Parser eval
 uv run catsyphon parse-eval ~/.claude/projects        # Drift and fidelity report on real logs
+python3 scripts/harvest_public_logs.py --agent claude-code --out /tmp/logs  # Recent public sessions to eval against
 
 # Test & quality
 python3 -m pytest                                # All tests
