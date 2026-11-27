@@ -1,0 +1,69 @@
+name: Parser canary
+
+# Agent log formats change without notice. Each week this downloads the
+# sessions people most recently published on the Hugging Face Hub and checks
+# that the parsers still read them: no unclassified fields, and no fact where
+# parser and raw log disagree. See docs/guides/parser-conformance.md.
+#
+# The downloaded logs are other people's sessions. They stay in the runner's
+# temp directory and are never uploaded. The report contains field names and
+# counts only.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --all-extras
+
+      - name: Harvest recent public sessions
+        run: |
+          python3 scripts/harvest_public_logs.py --agent claude-code --out "$RUNNER_TEMP/logs/claude-code"
+          python3 scripts/harvest_public_logs.py --agent codex --out "$RUNNER_TEMP/logs/codex"
+
+      - name: Evaluate the parsers
+        id: eval
+        run: |
+          set -o pipefail
+          uv run catsyphon parse-eval "$RUNNER_TEMP/logs" 2>&1 | tee "$RUNNER_TEMP/report.txt"
+
+      - name: Report drift
+        if: failure() && steps.eval.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "The weekly parser canary found public session logs the parsers do not read faithfully."
+            echo
+            echo "Run: $RUN_URL"
+            echo
+            echo '```'
+            tail -n 200 "$RUNNER_TEMP/report.txt"
+            echo '```'
+            echo
+            echo "What to do: docs/guides/parser-conformance.md, section \"When the format moves\"."
+          } > "$RUNNER_TEMP/body.md"
+          gh label create parser-drift --color B60205 --description "A log format moved" --force
+          open_issue=$(gh issue list --label parser-drift --state open --json number --jq '.[0].number')
+          if [ -n "$open_issue" ]; then
+            gh issue comment "$open_issue" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh issue create --title "Parser drift found by the weekly canary" --label parser-drift --body-file "$RUNNER_TEMP/body.md"
+          fi

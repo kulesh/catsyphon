@@ -106,10 +106,12 @@ Nothing else is credible until current sessions ingest correctly and the suite i
 - [ ] Session title from `ai-title`: needs a conversation title field carried through `MessageChunk` and ingestion
 - [ ] Promote the delegation signals (`entrypoint`, `clientPlatform`, `permissionMode`, `turnOrigin`, `madeBy`, `requestedModel`) out of `raw_data` into queryable fields; lands with the run model in Phase 1
 - [x] Codex parser rebuilt against public rollout files: it extracted no tool calls or token usage and doubled every assistant message. It now yields tool calls with results and success, code changes, token usage, model and git branch, with its own ledger and invariants
-- [ ] Wire Codex file touches into ingestion (it derives them from Claude Code tool names), and parse Codex compaction records
+- [x] File touches come from the parser's code changes for any agent, with change type and line counts. Codex sessions had none, and Claude Code sessions had lost their line counts. Codex compactions are recorded
 - [x] Repair the 52 failing or erroring tests (backend suite green)
-- [ ] Add GitHub Actions: pytest, mypy, ruff, frontend tsc and vitest
-- [ ] Format canary: scheduled job that harvests the newest public sessions (`scripts/harvest_public_logs.py`) and runs `catsyphon parse-eval` on them; optionally also a scripted session on the latest CLI
+- [x] GitHub Actions: backend ruff, black, pytest; frontend tsc, eslint, vitest (all green locally; frontend had 35 stale test failures and 2 lint errors)
+- [ ] mypy --strict gates only `parsers/` and `cli.py`. The rest of `src/` has about 350 errors; extend the gate package by package
+- [x] Format canary: weekly workflow that harvests the newest public sessions and runs `catsyphon parse-eval` on them, opening a `parser-drift` issue when they do not conform
+- [ ] Re-ingest existing data so stored token counts, tool calls and file changes reflect the parser fixes
 - [ ] Pricing: prefer the vendor-computed cost in the log's `cost-state` record; fall back to a maintained data file; surface "unpriced model" in the UI instead of a blank
 - [x] Beads removed; open backlog frozen in the snapshot, superseded by this roadmap
 - [ ] README quick start aligned with `./catsyphon up`
